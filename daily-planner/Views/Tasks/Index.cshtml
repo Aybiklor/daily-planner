@@ -1,0 +1,82 @@
+@model daily_planner.Models.TaskListViewModel
+
+@{
+    ViewData["Title"] = "Все задачи";
+    var filters = new (string? Value, string Label)[]
+    {
+        (null, "Все"), ("open", "Открытые"), ("in_progress", "В работе"), ("done", "Выполненные")
+    };
+}
+
+<div class="tasks-page">
+    <header class="page-heading">
+        <div>
+            <p class="eyebrow">Планирование</p>
+            <h1>Все задачи</h1>
+            <p class="muted">Всего задач: @Model.TotalCount</p>
+        </div>
+        <a class="button button-primary" asp-action="Create"><span aria-hidden="true">＋</span> Добавить задачу</a>
+    </header>
+
+    @if (TempData["SuccessMessage"] is string message)
+    {
+        <div class="notice-success" role="status">@message</div>
+    }
+
+    <nav class="task-filters" aria-label="Фильтр задач">
+        @foreach (var filter in filters)
+        {
+            var selected = Model.StatusFilter == filter.Value;
+            <a class="filter-link @(selected ? "selected" : "")" asp-action="Index" asp-route-status="@filter.Value">@filter.Label</a>
+        }
+    </nav>
+
+    <section class="panel task-table-panel">
+        @if (Model.Tasks.Count == 0)
+        {
+            <div class="empty-state task-empty">
+                @(Model.TotalCount == 0 ? "Пока задач нет. Добавь первую задачу." : "В этом статусе задач нет.")
+            </div>
+        }
+        else
+        {
+            <div class="task-table-scroll">
+                <table class="task-table">
+                    <thead>
+                        <tr><th>Задача</th><th>Срок</th><th>Приоритет</th><th>Статус</th><th>Спринт</th><th><span class="visually-hidden">Действия</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in Model.Tasks)
+                        {
+                            <tr>
+                                <td class="task-title-cell">
+                                    <strong>@task.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(task.Description))
+                                    {
+                                        <small>@task.Description</small>
+                                    }
+                                </td>
+                                <td>@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</td>
+                                <td><span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span></td>
+                                <td><span class="task-status status-@task.Status">@(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</span></td>
+                                <td>@(task.SprintName ?? "—")</td>
+                                <td>
+                                    <div class="task-actions">
+                                        <a class="text-action" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                                        <form asp-action="SetStatus" asp-route-id="@task.Id" method="post">
+                                            <input type="hidden" name="status" value="@(task.Status == "done" ? "open" : "done")" />
+                                            <button class="text-action" type="submit">@(task.Status == "done" ? "Вернуть" : "Готово")</button>
+                                        </form>
+                                        <form asp-action="Delete" asp-route-id="@task.Id" method="post" onsubmit="return confirm('Удалить задачу?');">
+                                            <button class="text-action danger-action" type="submit">Удалить</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

@@ -1,0 +1,145 @@
+@model daily_planner.Models.DashboardViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Главная";
+}
+
+<div class="dashboard-page">
+    <header class="page-heading">
+        <div>
+            <p class="eyebrow">@Model.TodayLabel</p>
+            <h1>Доброе утро, <span id="dashboard-user-name">Иван</span> <span aria-hidden="true">👋</span></h1>
+            <p class="muted">Хороший день для важного</p>
+        </div>
+        <a class="button button-primary" asp-controller="Tasks" asp-action="Create">
+            <span aria-hidden="true">＋</span> Добавить задачу
+        </a>
+    </header>
+
+    <section class="summary-grid" aria-label="Сводка задач">
+        <article class="summary-card">
+            <span class="summary-label">Выполнено всего</span>
+            <strong>@Model.CompletedTaskCount</strong>
+            <span class="summary-note positive">Задач завершено</span>
+        </article>
+        <article class="summary-card">
+            <span class="summary-label">Осталось сегодня</span>
+            <strong>@Model.DueTodayCount</strong>
+            <span class="summary-note">Срок сегодня</span>
+        </article>
+        <article class="summary-card">
+            <span class="summary-label">Просрочено</span>
+            <strong class="@(Model.OverdueTaskCount > 0 ? "text-danger" : "")">@Model.OverdueTaskCount</strong>
+            <span class="summary-note @(Model.OverdueTaskCount > 0 ? "negative" : "positive")">
+                @(Model.OverdueTaskCount > 0 ? "Требуют внимания" : "Всё под контролем")
+            </span>
+        </article>
+        <article class="summary-card sprint-summary">
+            @if (Model.ActiveSprint is not null)
+            {
+                <div class="sprint-summary-heading">
+                    <div><span class="summary-label">Активный спринт</span><span class="status-pill">Активен</span></div>
+                    <a asp-controller="Sprints" asp-action="Index">Открыть <span aria-hidden="true">→</span></a>
+                </div>
+                <strong class="sprint-title">@Model.ActiveSprint.Name</strong>
+                <div class="progress-meta"><span>@Model.SprintCompletedTaskCount из @Model.SprintTaskCount задач</span><span>@Model.SprintProgressPercent%</span></div>
+                <div class="progress-track" role="progressbar" aria-valuenow="@Model.SprintProgressPercent" aria-valuemin="0" aria-valuemax="100">
+                    <span style="width: @Model.SprintProgressPercent%"></span>
+                </div>
+                <span class="summary-note">До @Model.ActiveSprint.EndDate.ToDateTime(TimeOnly.MinValue).ToString("d MMMM", CultureInfo.GetCultureInfo("ru-RU"))</span>
+            }
+            else
+            {
+                <span class="summary-label">Активный спринт</span>
+                <strong class="sprint-title">Спринт не выбран</strong>
+                <span class="summary-note">Создайте спринт, чтобы планировать работу</span>
+            }
+        </article>
+    </section>
+
+    <section class="dashboard-columns">
+        <div class="panel today-panel" id="today-tasks">
+            <div class="panel-heading">
+                <h2>Задачи на сегодня</h2>
+                <a asp-controller="Tasks" asp-action="Index">Все задачи <span aria-hidden="true">→</span></a>
+            </div>
+            @if (Model.TodayTasks.Count == 0)
+            {
+                <div class="empty-state">На сегодня задач нет. Можно выдохнуть или добавить новую.</div>
+            }
+            else
+            {
+                <ul class="task-list">
+                    @foreach (var task in Model.TodayTasks)
+                    {
+                        <li class="task-row">
+                            <span class="task-check @(task.Status == "done" ? "checked" : "")" aria-hidden="true">@(task.Status == "done" ? "✓" : "")</span>
+                            <div class="task-copy">
+                                <span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span>
+                                <span class="task-meta">@(task.SprintName ?? "Личное") · @(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "Без времени")</span>
+                            </div>
+                            <span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="panel upcoming-panel">
+            <div class="panel-heading"><h2>Ближайшие дедлайны</h2><a asp-controller="Tasks" asp-action="Index">Все</a></div>
+            @if (Model.UpcomingTasks.Count == 0)
+            {
+                <div class="empty-state">Предстоящих дедлайнов нет.</div>
+            }
+            else
+            {
+                <ul class="upcoming-list">
+                    @foreach (var task in Model.UpcomingTasks)
+                    {
+                        <li class="upcoming-row">
+                            <span class="date-chip">
+                                @if (task.DueAt.HasValue)
+                                {
+                                    <strong>@task.DueAt.Value.ToLocalTime().ToString("dd")</strong>
+                                    <small>@task.DueAt.Value.ToLocalTime().ToString("MMM", CultureInfo.GetCultureInfo("ru-RU"))</small>
+                                }
+                                else
+                                {
+                                    <strong>—</strong><small>срок</small>
+                                }
+                            </span>
+                            <span class="upcoming-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @task.Priority</small></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="panel calendar-panel">
+            <div class="panel-heading"><h2>Календарь дедлайнов</h2><a asp-controller="Calendar" asp-action="Index">Открыть календарь <span aria-hidden="true">→</span></a></div>
+            <div class="calendar-month">@Model.MonthLabel</div>
+            <div class="calendar-grid" aria-label="Календарь на @Model.MonthLabel">
+                @foreach (var dayName in new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" })
+                {
+                    <span class="calendar-weekday">@dayName</span>
+                }
+                @for (var i = 0; i < Model.CalendarLeadingDays; i++)
+                {
+                    <span class="calendar-day calendar-day-empty" aria-hidden="true"></span>
+                }
+                @foreach (var day in Model.CalendarDays)
+                {
+                    <span class="calendar-day @(day.IsToday ? "is-today" : "") @(day.TaskCount > 0 ? "has-tasks" : "")">
+                        @day.Day
+                        @if (day.TaskCount > 0)
+                        {
+                            <i aria-label="Задач: @day.TaskCount"></i>
+                        }
+                    </span>
+                }
+            </div>
+            <p class="calendar-caption">Точки показывают дни с задачами</p>
+        </div>
+    </section>
+</div>

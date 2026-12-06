@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — ежедневник</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">◇</span> ежедневник</a>
+            <div class="sidebar-search"><span aria-hidden="true">⌕</span><span>Поиск</span></div>
+            <span class="nav-caption">ПЛАНИРОВАНИЕ</span>
+            <nav class="primary-nav" aria-label="Основная навигация">
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index"><span>⌂</span>Главная</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index"><span>☷</span>Все задачи</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index"><span>▦</span>Календарь</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index"><span>◷</span>Спринты</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index"><span>⚙</span>Настройки</a>
+            </nav>
+            <div class="sidebar-sprint">
+                <span class="nav-caption">АКТИВНЫЙ СПРИНТ</span>
+                <strong>Планирование задач</strong>
+                <span class="muted">Следите за прогрессом на главной</span>
+            </div>
+            <div class="sidebar-profile"><span class="avatar" id="profile-initials">ИИ</span><span><strong id="profile-display-name">Иван Иванов</strong><small>Личный профиль</small></span></div>
+        </aside>
+        <main class="main-content" role="main">
+            @RenderBody()
+        </main>
+    </div>
+    <nav class="mobile-nav" aria-label="Мобильная навигация">
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index" aria-label="Главная">⌂</a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index" aria-label="Задачи">☷</a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index" aria-label="Календарь">▦</a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index" aria-label="Спринты">◷</a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index" aria-label="Настройки">⚙</a>
+    </nav>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

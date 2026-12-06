@@ -1,0 +1,52 @@
+@{
+    ViewData["Title"] = "Настройки";
+}
+
+<div class="settings-page">
+    <form id="settings-form">
+        <header class="page-heading settings-heading">
+            <div><p class="eyebrow">Профиль и предпочтения</p><h1>Настройки</h1><p class="muted">Локальные параметры ежедневника</p></div>
+            <button class="button button-primary" type="submit">Сохранить изменения</button>
+        </header>
+
+        <div class="settings-grid">
+            <section class="panel settings-card">
+                <h2>Личный профиль</h2>
+                <p class="settings-description">Имя отображается в приложении. Профиль сохраняется в этом браузере.</p>
+                <div class="settings-fields two-columns">
+                    <label class="form-field"><span>Имя</span><input id="pref-name" class="form-control" maxlength="80" required value="Иван Иванов" /></label>
+                    <label class="form-field"><span>Электронная почта</span><input id="pref-email" class="form-control" type="email" maxlength="160" value="ivan@example.com" /></label>
+                    <label class="form-field"><span>Язык интерфейса</span><input class="form-control" value="Русский" readonly /></label>
+                    <label class="form-field"><span>Часовой пояс</span><input class="form-control" value="Местное время устройства" readonly /></label>
+                </div>
+            </section>
+
+            <section class="panel settings-card">
+                <h2>Предпочтения уведомлений</h2>
+                <p class="settings-description">Значения сохраняются локально; отправка уведомлений пока не настроена.</p>
+                <div class="settings-options">
+                    <label class="settings-option"><span><strong>Напоминания о дедлайнах</strong><small>За день до срока выполнения</small></span><input class="toggle-input" id="pref-deadlines" type="checkbox" checked /><span class="toggle-switch"></span></label>
+                    <label class="settings-option"><span><strong>Утренняя сводка</strong><small>План на день</small></span><input class="toggle-input" id="pref-daily-summary" type="checkbox" /><span class="toggle-switch"></span></label>
+                    <label class="settings-option"><span><strong>Завершение спринта</strong><small>Напоминание подвести итоги</small></span><input class="toggle-input" id="pref-sprint-reminder" type="checkbox" checked /><span class="toggle-switch"></span></label>
+                </div>
+            </section>
+
+            <section class="panel settings-card">
+                <h2>Планирование</h2>
+                <p class="settings-description">Эти параметры пока сохраняются как предпочтения и не меняют отображение экранов.</p>
+                <div class="settings-fields two-columns">
+                    <label class="form-field"><span>Начало недели</span><select id="pref-week-start" class="form-control"><option value="monday">Понедельник</option><option value="sunday">Воскресенье</option></select></label>
+                    <label class="form-field"><span>Формат времени</span><select id="pref-time-format" class="form-control"><option value="24">24 часа</option><option value="12">12 часов</option></select></label>
+                </div>
+                <label class="settings-option setting-single"><span><strong>Показывать выполненные</strong><small>В списке задач и календаре</small></span><input class="toggle-input" id="pref-show-completed" type="checkbox" checked /><span class="toggle-switch"></span></label>
+            </section>
+
+            <section class="panel settings-card security-card">
+                <h2>Безопасность</h2>
+                <p class="settings-description">В приложении пока нет учётных записей и входа по паролю.</p>
+                <div class="security-note">Профиль и предпочтения хранятся только в локальном браузере. Управление паролем появится после добавления авторизации.</div>
+            </section>
+        </div>
+        <p id="settings-save-status" class="settings-save-status" role="status" aria-live="polite"></p>
+    </form>
+</div>

@@ -1,0 +1,45 @@
+@model daily_planner.Models.TaskFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+<div class="form-field">
+    <label asp-for="Title"></label>
+    <input asp-for="Title" class="form-control" maxlength="200" placeholder="Например, подготовить отчёт" />
+    <span asp-validation-for="Title" class="field-error"></span>
+</div>
+<div class="form-field">
+    <label asp-for="Description"></label>
+    <textarea asp-for="Description" class="form-control" rows="4" maxlength="2000" placeholder="Дополнительные детали"></textarea>
+    <span asp-validation-for="Description" class="field-error"></span>
+</div>
+<div class="form-grid">
+    <div class="form-field">
+        <label asp-for="DueAtLocal"></label>
+        <input asp-for="DueAtLocal" type="datetime-local" class="form-control" />
+        <span asp-validation-for="DueAtLocal" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Priority"></label>
+        <select asp-for="Priority" class="form-control">
+            <option value="low">Низкий</option>
+            <option value="medium">Средний</option>
+            <option value="high">Высокий</option>
+        </select>
+        <span asp-validation-for="Priority" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Status"></label>
+        <select asp-for="Status" class="form-control">
+            <option value="open">Открыта</option>
+            <option value="in_progress">В работе</option>
+            <option value="done">Готово</option>
+        </select>
+        <span asp-validation-for="Status" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="SprintId"></label>
+        <select asp-for="SprintId" asp-items="ViewBag.SprintOptions" class="form-control">
+            <option value="">Без спринта</option>
+        </select>
+        <span asp-validation-for="SprintId" class="field-error"></span>
+    </div>
+</div>

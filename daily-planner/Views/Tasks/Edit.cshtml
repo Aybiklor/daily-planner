@@ -1,0 +1,24 @@
+@model daily_planner.Models.TaskFormViewModel
+
+@{
+    ViewData["Title"] = "Изменить задачу";
+}
+
+<div class="tasks-page form-page">
+    <a class="back-link" asp-action="Index">← Все задачи</a>
+    <header class="page-heading form-heading"><div><p class="eyebrow">Планирование</p><h1>Изменить задачу</h1></div></header>
+    <section class="panel task-form-panel">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            <input asp-for="Id" type="hidden" />
+            <partial name="_TaskFormFields" model="Model" />
+            <div class="form-actions">
+                <button class="button button-primary" type="submit">Сохранить</button>
+                <a class="button button-secondary" asp-action="Index">Отмена</a>
+            </div>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

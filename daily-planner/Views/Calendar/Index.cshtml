@@ -1,0 +1,96 @@
+@model daily_planner.Models.CalendarPageViewModel
+
+@{
+    ViewData["Title"] = "Календарь";
+    var selectedDateLabel = Model.SelectedDate.ToDateTime(TimeOnly.MinValue)
+        .ToString("dddd, d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+}
+
+<div class="calendar-page">
+    <header class="page-heading">
+        <div><p class="eyebrow">Планирование</p><h1>Календарь</h1><p class="muted">Выберите день, чтобы увидеть его задачи</p></div>
+        <div class="calendar-heading-actions">
+            <a class="button button-secondary" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-route-day="@Model.Today.Day">Сегодня</a>
+            <a class="button button-primary" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")">＋ Добавить задачу</a>
+        </div>
+    </header>
+
+    <div class="calendar-layout">
+        <section class="panel full-calendar-panel">
+            <div class="calendar-navigation">
+                <a class="month-arrow" asp-action="Index" asp-route-year="@Model.PreviousMonth.Year" asp-route-month="@Model.PreviousMonth.Month" aria-label="Предыдущий месяц">‹</a>
+                <h2>@Model.MonthLabel</h2>
+                <a class="month-arrow" asp-action="Index" asp-route-year="@Model.NextMonth.Year" asp-route-month="@Model.NextMonth.Month" aria-label="Следующий месяц">›</a>
+            </div>
+            <div class="full-calendar-grid">
+                @foreach (var dayName in new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" })
+                {
+                    <span class="full-calendar-weekday">@dayName</span>
+                }
+                @foreach (var cell in Model.Days)
+                {
+                    if (cell.Date is null)
+                    {
+                        <span class="full-calendar-cell blank" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <a class="full-calendar-cell @(cell.IsToday ? "today" : "") @(cell.IsSelected ? "selected" : "") @(cell.TaskCount > 0 ? "has-tasks" : "")"
+                           asp-action="Index" asp-route-year="@cell.Date.Value.Year" asp-route-month="@cell.Date.Value.Month" asp-route-day="@cell.Date.Value.Day"
+                           aria-label="@cell.Date.Value.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")), задач: @cell.TaskCount">
+                            <span>@cell.Date.Value.Day</span>
+                            @if (cell.TaskCount > 0)
+                            {
+                                <small>@cell.TaskCount @(cell.TaskCount == 1 ? "задача" : "задач")</small>
+                            }
+                        </a>
+                    }
+                }
+            </div>
+        </section>
+
+        <aside class="calendar-side-column">
+            <section class="panel selected-day-panel">
+                <div class="panel-heading"><h2>@selectedDateLabel</h2><span class="day-count">@Model.SelectedTasks.Count</span></div>
+                @if (Model.SelectedTasks.Count == 0)
+                {
+                    <p class="empty-state">На этот день задач нет.</p>
+                }
+                else
+                {
+                    <ul class="selected-day-list">
+                        @foreach (var task in Model.SelectedTasks)
+                        {
+                            <li>
+                                <span class="selected-task-time">@(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "—")</span>
+                                <span class="selected-task-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</small></span>
+                                <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                            </li>
+                        }
+                    </ul>
+                }
+                <a class="day-add-link" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")">＋ Добавить задачу на этот день</a>
+            </section>
+
+            <section class="panel calendar-upcoming-panel">
+                <div class="panel-heading"><h2>Ближайшие дедлайны</h2><a asp-controller="Tasks" asp-action="Index">Все</a></div>
+                @if (Model.UpcomingTasks.Count == 0)
+                {
+                    <p class="empty-state">Нет предстоящих задач.</p>
+                }
+                else
+                {
+                    <ul class="upcoming-list">
+                        @foreach (var task in Model.UpcomingTasks)
+                        {
+                            <li class="upcoming-row">
+                                <span class="date-chip"><strong>@task.DueAt!.Value.ToLocalTime().ToString("dd")</strong><small>@task.DueAt.Value.ToLocalTime().ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</small></span>
+                                <span class="upcoming-copy"><strong>@task.Title</strong><small>@task.DueAt.Value.ToLocalTime().ToString("HH:mm") · @(task.SprintName ?? "Личное")</small></span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </aside>
+    </div>
+</div>

@@ -1,0 +1,41 @@
+@model daily_planner.Models.SprintIndexViewModel
+
+@{
+    ViewData["Title"] = "Спринты";
+}
+
+<div class="sprints-page">
+    <header class="page-heading">
+        <div><p class="eyebrow">Планирование</p><h1>Спринты</h1><p class="muted">Периоды работы и связанные с ними задачи</p></div>
+    </header>
+
+    @if (Model.Sprints.Count == 0)
+    {
+        <section class="panel empty-sprint-panel">
+            <h2>Спринтов пока нет</h2>
+            <p class="muted">Спринты можно добавить в базу данных. После этого здесь появятся их сроки и прогресс.</p>
+        </section>
+    }
+    else
+    {
+        <section class="sprint-cards">
+            @foreach (var card in Model.Sprints)
+            {
+                <article class="panel sprint-card">
+                    <div class="sprint-card-heading">
+                        <span class="sprint-state state-@card.Sprint.Status">@(card.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", _ => "Запланирован" })</span>
+                        <a class="text-action" asp-action="Details" asp-route-id="@card.Sprint.Id">Подробнее →</a>
+                    </div>
+                    <h2>@card.Sprint.Name</h2>
+                    @if (!string.IsNullOrWhiteSpace(card.Sprint.Description))
+                    {
+                        <p class="sprint-description">@card.Sprint.Description</p>
+                    }
+                    <p class="sprint-dates">@card.Sprint.StartDate.ToString("d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) — @card.Sprint.EndDate.ToString("d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</p>
+                    <div class="progress-meta"><span>@card.CompletedTaskCount из @card.TaskCount задач выполнено</span><span>@card.ProgressPercent%</span></div>
+                    <div class="progress-track" role="progressbar" aria-valuenow="@card.ProgressPercent" aria-valuemin="0" aria-valuemax="100"><span style="width: @card.ProgressPercent%"></span></div>
+                </article>
+            }
+        </section>
+    }
+</div>

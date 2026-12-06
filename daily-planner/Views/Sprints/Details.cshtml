@@ -1,0 +1,41 @@
+@model daily_planner.Models.SprintDetailsViewModel
+
+@{
+    ViewData["Title"] = Model.Sprint.Name;
+}
+
+<div class="sprints-page sprint-details-page">
+    <a class="back-link" asp-action="Index">← Все спринты</a>
+    <header class="page-heading">
+        <div><p class="eyebrow">Спринт · @(Model.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", _ => "Запланирован" })</p><h1>@Model.Sprint.Name</h1><p class="muted">@Model.Sprint.StartDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) — @Model.Sprint.EndDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</p></div>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(Model.Sprint.Description))
+    {
+        <p class="sprint-detail-description">@Model.Sprint.Description</p>
+    }
+    <section class="panel sprint-progress-panel">
+        <div class="progress-meta"><strong>Прогресс спринта</strong><span>@Model.CompletedTaskCount из @Model.Tasks.Count задач · @Model.ProgressPercent%</span></div>
+        <div class="progress-track"><span style="width: @Model.ProgressPercent%"></span></div>
+    </section>
+    <section class="panel sprint-task-panel">
+        <div class="panel-heading"><h2>Задачи спринта</h2><a asp-controller="Tasks" asp-action="Create" asp-route-sprintId="@Model.Sprint.Id">＋ Добавить задачу</a></div>
+        @if (Model.Tasks.Count == 0)
+        {
+            <p class="empty-state">В этом спринте пока нет задач.</p>
+        }
+        else
+        {
+            <ul class="task-list">
+                @foreach (var task in Model.Tasks)
+                {
+                    <li class="task-row">
+                        <span class="task-check @(task.Status == "done" ? "checked" : "")" aria-hidden="true">@(task.Status == "done" ? "✓" : "")</span>
+                        <span class="task-copy"><span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span><span class="task-meta">@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</span></span>
+                        <span class="task-status status-@task.Status">@(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</span>
+                        <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
