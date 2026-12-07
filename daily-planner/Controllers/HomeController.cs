@@ -20,6 +20,7 @@ namespace daily_planner.Controllers
         {
             var tasks = await _taskRepository.GetAllAsync(cancellationToken);
             var sprint = await _sprintRepository.GetActiveAsync(cancellationToken);
+            var sprints = await _sprintRepository.GetAllAsync(cancellationToken);
             var today = DateOnly.FromDateTime(DateTime.Today);
 
             DateOnly? LocalDueDate(TaskItem task) => task.DueAt is null
@@ -39,18 +40,31 @@ namespace daily_planner.Controllers
 
             var monthStart = new DateOnly(today.Year, today.Month, 1);
             var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
+            var monthEnd = monthStart.AddDays(daysInMonth - 1);
+            var calendarSprints = sprints
+                .Where(item => item.StartDate <= monthEnd && item.EndDate >= monthStart)
+                .OrderBy(item => item.StartDate)
+                .ToArray();
             var calendarDays = Enumerable.Range(1, daysInMonth)
                 .Select(day =>
                 {
                     var date = new DateOnly(today.Year, today.Month, day);
                     var taskCount = tasks.Count(task => LocalDueDate(task) == date);
-                    return new CalendarDayViewModel(day, taskCount, date == today);
+                    var sprintNames = calendarSprints
+                        .Where(item => item.StartDate <= date && item.EndDate >= date)
+                        .Select(item => item.Name)
+                        .ToArray();
+                    return new CalendarDayViewModel(day, taskCount, date == today, sprintNames);
                 })
                 .ToList();
 
             var sprintTasks = sprint is null
                 ? Array.Empty<TaskItem>()
                 : tasks.Where(task => task.SprintId == sprint.Id).ToArray();
+            var weekStart = today.AddDays(-((int)today.DayOfWeek + 6) % 7);
+            var weekCompletedCounts = Enumerable.Range(0, 7)
+                .Select(offset => tasks.Count(task => task.Status == "done" && LocalDueDate(task) == weekStart.AddDays(offset)))
+                .ToArray();
 
             var model = new DashboardViewModel
             {
@@ -59,13 +73,15 @@ namespace daily_planner.Controllers
                 TodayTasks = todayTasks,
                 UpcomingTasks = upcomingTasks,
                 CalendarDays = calendarDays,
+                CalendarSprints = calendarSprints,
                 CalendarLeadingDays = ((int)monthStart.DayOfWeek + 6) % 7,
                 ActiveSprint = sprint,
                 CompletedTaskCount = tasks.Count(task => task.Status == "done"),
                 DueTodayCount = todayTasks.Count(task => task.Status != "done"),
                 OverdueTaskCount = tasks.Count(task => task.Status != "done" && LocalDueDate(task) < today),
                 SprintTaskCount = sprintTasks.Length,
-                SprintCompletedTaskCount = sprintTasks.Count(task => task.Status == "done")
+                SprintCompletedTaskCount = sprintTasks.Count(task => task.Status == "done"),
+                WeekCompletedCounts = weekCompletedCounts
             };
 
             return View(model);

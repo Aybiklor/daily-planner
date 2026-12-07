@@ -7,13 +7,14 @@
 <div class="sprints-page">
     <header class="page-heading">
         <div><p class="eyebrow">Планирование</p><h1>Спринты</h1><p class="muted">Периоды работы и связанные с ними задачи</p></div>
+        <a class="button button-primary" asp-action="Create"><span aria-hidden="true">＋</span> Добавить спринт</a>
     </header>
 
     @if (Model.Sprints.Count == 0)
     {
         <section class="panel empty-sprint-panel">
             <h2>Спринтов пока нет</h2>
-            <p class="muted">Спринты можно добавить в базу данных. После этого здесь появятся их сроки и прогресс.</p>
+            <p class="muted">Создайте первый спринт, чтобы объединить задачи и отслеживать прогресс.</p>
         </section>
     }
     else

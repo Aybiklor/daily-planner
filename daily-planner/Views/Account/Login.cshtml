@@ -1,0 +1,17 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Вход";
+}
+<h1>С возвращением</h1>
+<p class="auth-subtitle">Войдите, чтобы продолжить планировать</p>
+<form asp-action="Login" method="post" class="auth-form">
+    <input asp-for="ReturnUrl" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <div class="form-field"><label asp-for="Email">Электронная почта</label><input asp-for="Email" class="form-control" type="email" autocomplete="email" autofocus /><span asp-validation-for="Email" class="field-error"></span></div>
+    <div class="form-field"><label asp-for="Password">Пароль</label><input asp-for="Password" class="form-control" type="password" autocomplete="current-password" /><span asp-validation-for="Password" class="field-error"></span></div>
+    <label class="auth-remember"><input asp-for="RememberMe" /> Запомнить меня</label>
+    <button class="button button-primary auth-submit" type="submit">Войти</button>
+</form>
+<p class="auth-switch">Нет аккаунта? <a asp-action="Register">Зарегистрироваться</a></p>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -6,6 +6,28 @@ namespace daily_planner.Controllers;
 
 public sealed class SprintsController(SprintRepository sprintRepository, TaskRepository taskRepository) : Controller
 {
+    [HttpGet]
+    public IActionResult Create() => View(new SprintFormViewModel
+    {
+        StartDate = DateOnly.FromDateTime(DateTime.Today),
+        EndDate = DateOnly.FromDateTime(DateTime.Today.AddDays(14))
+    });
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(SprintFormViewModel form, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return View(form);
+        var id = await sprintRepository.CreateAsync(new Sprint
+        {
+            Name = form.Name.Trim(),
+            Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim(),
+            StartDate = form.StartDate!.Value,
+            EndDate = form.EndDate!.Value
+        }, cancellationToken);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var sprints = await sprintRepository.GetAllAsync(cancellationToken);

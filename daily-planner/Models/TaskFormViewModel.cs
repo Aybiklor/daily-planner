@@ -24,7 +24,7 @@ public sealed class TaskFormViewModel
     public string Priority { get; set; } = "medium";
 
     [Required]
-    [RegularExpression("^(open|in_progress|done)$")]
+    [RegularExpression("^(open|done)$")]
     [Display(Name = "Статус")]
     public string Status { get; set; } = "open";
 

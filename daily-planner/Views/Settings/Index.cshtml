@@ -3,19 +3,23 @@
 }
 
 <div class="settings-page">
+    @if (TempData["SuccessMessage"] is string message)
+    {
+        <div class="notice-success" role="status">@message</div>
+    }
     <form id="settings-form">
         <header class="page-heading settings-heading">
-            <div><p class="eyebrow">Профиль и предпочтения</p><h1>Настройки</h1><p class="muted">Локальные параметры ежедневника</p></div>
+            <div><p class="eyebrow">Профиль и предпочтения</p><h1>Настройки</h1><p class="muted">Параметры ежедневника</p></div>
             <button class="button button-primary" type="submit">Сохранить изменения</button>
         </header>
 
         <div class="settings-grid">
             <section class="panel settings-card">
                 <h2>Личный профиль</h2>
-                <p class="settings-description">Имя отображается в приложении. Профиль сохраняется в этом браузере.</p>
+                <p class="settings-description">Данные вашего аккаунта.</p>
                 <div class="settings-fields two-columns">
-                    <label class="form-field"><span>Имя</span><input id="pref-name" class="form-control" maxlength="80" required value="Иван Иванов" /></label>
-                    <label class="form-field"><span>Электронная почта</span><input id="pref-email" class="form-control" type="email" maxlength="160" value="ivan@example.com" /></label>
+                    <label class="form-field"><span>Имя</span><input class="form-control" value="@User.Identity?.Name" readonly /></label>
+                    <label class="form-field"><span>Электронная почта</span><input class="form-control" value="@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value" readonly /></label>
                     <label class="form-field"><span>Язык интерфейса</span><input class="form-control" value="Русский" readonly /></label>
                     <label class="form-field"><span>Часовой пояс</span><input class="form-control" value="Местное время устройства" readonly /></label>
                 </div>
@@ -43,10 +47,11 @@
 
             <section class="panel settings-card security-card">
                 <h2>Безопасность</h2>
-                <p class="settings-description">В приложении пока нет учётных записей и входа по паролю.</p>
-                <div class="security-note">Профиль и предпочтения хранятся только в локальном браузере. Управление паролем появится после добавления авторизации.</div>
+                <p class="settings-description">Управление доступом к аккаунту.</p>
+                <a class="button button-secondary" asp-controller="Account" asp-action="ChangePassword">Изменить пароль</a>
             </section>
         </div>
         <p id="settings-save-status" class="settings-save-status" role="status" aria-live="polite"></p>
     </form>
+    <form asp-controller="Account" asp-action="Logout" method="post" class="settings-logout"><button type="submit" class="button button-secondary">Выйти из аккаунта</button></form>
 </div>

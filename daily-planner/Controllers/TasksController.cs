@@ -7,20 +7,92 @@ namespace daily_planner.Controllers;
 
 public sealed class TasksController(TaskRepository taskRepository, SprintRepository sprintRepository) : Controller
 {
-    private static readonly string[] ValidStatuses = ["open", "in_progress", "done"];
+    private static readonly string[] ValidStatuses = ["open", "done"];
 
-    public async Task<IActionResult> Index(string? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(
+        string? status, string? scope, string? q, int? sprintId,
+        DateOnly? from, DateOnly? to, string? due, string? sort, string? direction,
+        CancellationToken cancellationToken)
     {
         var allTasks = await taskRepository.GetAllAsync(cancellationToken);
+        var sprints = await sprintRepository.GetAllAsync(cancellationToken);
         var statusFilter = ValidStatuses.Contains(status) ? status : null;
-        var filteredTasks = statusFilter is null
-            ? allTasks
-            : allTasks.Where(task => task.Status == statusFilter).ToArray();
+        var scopeFilter = scope is "completed" or "today" or "overdue" ? scope : null;
+        var dueMode = due is "dated" or "undated" ? due : "any";
+        var sortBy = sort is "title" or "description" or "due" or "priority" or "status" or "sprint" or "created"
+            ? sort : "due";
+        var descending = direction == "desc";
+        var dueFrom = dueMode == "undated" ? null : from;
+        var dueTo = dueMode == "undated" ? null : to;
+        var filterError = dueFrom > dueTo ? "Дата «с» не может быть позже даты «по»." : null;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly? LocalDueDate(TaskItem task) => task.DueAt is null
+            ? null
+            : DateOnly.FromDateTime(task.DueAt.Value.ToLocalTime().DateTime);
+        var searchQuery = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
+        var filteredTasks = allTasks
+            .Where(task => statusFilter is null || task.Status == statusFilter)
+            .Where(task => scopeFilter switch
+            {
+                "completed" => task.Status == "done",
+                "today" => task.Status != "done" && LocalDueDate(task) == today,
+                "overdue" => task.Status != "done" && LocalDueDate(task) < today,
+                _ => true
+            })
+            .Where(task => sprintId is null || task.SprintId == sprintId)
+            .Where(task => dueMode switch
+            {
+                "dated" => task.DueAt.HasValue,
+                "undated" => !task.DueAt.HasValue,
+                _ => true
+            })
+            .Where(task => dueFrom is null || LocalDueDate(task) >= dueFrom)
+            .Where(task => dueTo is null || LocalDueDate(task) <= dueTo)
+            .Where(task => searchQuery is null || task.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)
+                || (task.Description?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToArray();
+
+        if (filterError is not null) filteredTasks = [];
+
+        IOrderedEnumerable<TaskItem> orderedTasks = sortBy switch
+        {
+            "title" => descending
+                ? filteredTasks.OrderByDescending(task => task.Title, StringComparer.CurrentCultureIgnoreCase)
+                : filteredTasks.OrderBy(task => task.Title, StringComparer.CurrentCultureIgnoreCase),
+            "description" => descending
+                ? filteredTasks.OrderBy(task => task.Description is null).ThenByDescending(task => task.Description, StringComparer.CurrentCultureIgnoreCase)
+                : filteredTasks.OrderBy(task => task.Description is null).ThenBy(task => task.Description, StringComparer.CurrentCultureIgnoreCase),
+            "priority" => descending
+                ? filteredTasks.OrderByDescending(task => PriorityOrder(task.Priority))
+                : filteredTasks.OrderBy(task => PriorityOrder(task.Priority)),
+            "status" => descending
+                ? filteredTasks.OrderByDescending(task => task.Status)
+                : filteredTasks.OrderBy(task => task.Status),
+            "sprint" => descending
+                ? filteredTasks.OrderBy(task => task.SprintName is null).ThenByDescending(task => task.SprintName, StringComparer.CurrentCultureIgnoreCase)
+                : filteredTasks.OrderBy(task => task.SprintName is null).ThenBy(task => task.SprintName, StringComparer.CurrentCultureIgnoreCase),
+            "created" => descending
+                ? filteredTasks.OrderByDescending(task => task.CreatedAt)
+                : filteredTasks.OrderBy(task => task.CreatedAt),
+            _ => descending
+                ? filteredTasks.OrderBy(task => task.DueAt is null).ThenByDescending(task => task.DueAt)
+                : filteredTasks.OrderBy(task => task.DueAt is null).ThenBy(task => task.DueAt)
+        };
 
         return View(new TaskListViewModel
         {
-            Tasks = filteredTasks,
+            Tasks = orderedTasks.ThenBy(task => task.Id).ToArray(),
             StatusFilter = statusFilter,
+            ScopeFilter = scopeFilter,
+            SearchQuery = searchQuery,
+            SprintFilter = sprintId,
+            Sprints = sprints,
+            DueFrom = dueFrom,
+            DueTo = dueTo,
+            DueMode = dueMode,
+            SortBy = sortBy,
+            Descending = descending,
+            FilterError = filterError,
             TotalCount = allTasks.Count
         });
     }
@@ -40,6 +112,8 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TaskFormViewModel form, CancellationToken cancellationToken)
     {
+        form.Status = "open";
+        ModelState.Remove(nameof(form.Status));
         await ValidateSprintAsync(form, cancellationToken);
         if (!ModelState.IsValid)
         {
@@ -103,25 +177,33 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetStatus(int id, string status, CancellationToken cancellationToken)
+    public async Task<IActionResult> SetStatus(int id, string status, string? returnTo, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!ValidStatuses.Contains(status))
         {
             return BadRequest();
         }
 
-        if (!await taskRepository.SetStatusAsync(id, status, cancellationToken))
+        var task = await taskRepository.GetByIdAsync(id, cancellationToken);
+        if (task is null) return NotFound();
+        var nextStatus = task.Status == "done" ? "open" : "done";
+        if (status != nextStatus) return BadRequest();
+
+        if (!await taskRepository.SetStatusAsync(id, status, task.Status, cancellationToken))
         {
-            return NotFound();
+            return Conflict("Статус задачи изменился. Обновите страницу.");
         }
 
-        TempData["SuccessMessage"] = status == "done" ? "Задача отмечена выполненной." : "Статус задачи изменён.";
-        return RedirectToAction(nameof(Index));
+        TempData["SuccessMessage"] = status == "done"
+            ? "Задача отмечена выполненной."
+            : "Задача возвращена в открытые.";
+        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
+        return returnTo == "home" ? RedirectToAction("Index", "Home") : RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(int id, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!await taskRepository.DeleteAsync(id, cancellationToken))
         {
@@ -129,6 +211,7 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         }
 
         TempData["SuccessMessage"] = "Задача удалена.";
+        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
         return RedirectToAction(nameof(Index));
     }
 
@@ -162,5 +245,12 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         Priority = form.Priority,
         Status = form.Status,
         SprintId = form.SprintId
+    };
+
+    private static int PriorityOrder(string priority) => priority switch
+    {
+        "low" => 0,
+        "medium" => 1,
+        _ => 2
     };
 }

@@ -4,7 +4,7 @@ using NpgsqlTypes;
 
 namespace daily_planner.Data;
 
-public sealed class TaskRepository(NpgsqlDataSource dataSource)
+public sealed class TaskRepository(NpgsqlDataSource dataSource, CurrentUser currentUser)
 {
     public async Task<IReadOnlyList<TaskItem>> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -12,12 +12,14 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource)
             SELECT t.id, t.title, t.description, t.due_at, t.priority, t.status,
                    t.created_at, t.sprint_id, s.name AS sprint_name
             FROM tasks AS t
-            LEFT JOIN sprints AS s ON s.id = t.sprint_id
+            LEFT JOIN sprints AS s ON s.id = t.sprint_id AND s.user_id = t.user_id
+            WHERE t.user_id = @user_id
             ORDER BY t.due_at NULLS LAST, t.id;
             """;
 
         var tasks = new List<TaskItem>();
         await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
@@ -34,12 +36,13 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource)
             SELECT t.id, t.title, t.description, t.due_at, t.priority, t.status,
                    t.created_at, t.sprint_id, s.name AS sprint_name
             FROM tasks AS t
-            LEFT JOIN sprints AS s ON s.id = t.sprint_id
-            WHERE t.id = @id;
+            LEFT JOIN sprints AS s ON s.id = t.sprint_id AND s.user_id = t.user_id
+            WHERE t.id = @id AND t.user_id = @user_id;
             """;
 
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? ReadTask(reader) : null;
     }
@@ -47,12 +50,13 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource)
     public async Task<int> CreateAsync(TaskItem task, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO tasks (title, description, due_at, priority, status, sprint_id)
-            VALUES (@title, @description, @due_at, @priority, @status, @sprint_id)
+            INSERT INTO tasks (user_id, title, description, due_at, priority, status, sprint_id)
+            VALUES (@user_id, @title, @description, @due_at, @priority, @status, @sprint_id)
             RETURNING id;
             """;
 
         await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         AddTaskParameters(command, task);
         var id = await command.ExecuteScalarAsync(cancellationToken);
         return Convert.ToInt32(id);
@@ -64,29 +68,33 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource)
             UPDATE tasks
             SET title = @title, description = @description, due_at = @due_at,
                 priority = @priority, status = @status, sprint_id = @sprint_id
-            WHERE id = @id;
+            WHERE id = @id AND user_id = @user_id;
             """;
 
         await using var command = dataSource.CreateCommand(sql);
         AddTaskParameters(command, task);
         command.Parameters.AddWithValue("id", task.Id);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
-    public async Task<bool> SetStatusAsync(int id, string status, CancellationToken cancellationToken = default)
+    public async Task<bool> SetStatusAsync(int id, string status, string expectedStatus, CancellationToken cancellationToken = default)
     {
-        const string sql = "UPDATE tasks SET status = @status WHERE id = @id;";
+        const string sql = "UPDATE tasks SET status = @status WHERE id = @id AND user_id = @user_id AND status = @expected_status;";
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("status", status);
+        command.Parameters.AddWithValue("expected_status", expectedStatus);
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        const string sql = "DELETE FROM tasks WHERE id = @id;";
+        const string sql = "DELETE FROM tasks WHERE id = @id AND user_id = @user_id;";
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("user_id", currentUser.Id);
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 

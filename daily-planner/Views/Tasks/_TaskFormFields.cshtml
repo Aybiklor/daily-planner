@@ -26,15 +26,17 @@
         </select>
         <span asp-validation-for="Priority" class="field-error"></span>
     </div>
-    <div class="form-field">
-        <label asp-for="Status"></label>
-        <select asp-for="Status" class="form-control">
-            <option value="open">Открыта</option>
-            <option value="in_progress">В работе</option>
-            <option value="done">Готово</option>
-        </select>
-        <span asp-validation-for="Status" class="field-error"></span>
-    </div>
+    @if (Model.Id.HasValue)
+    {
+        <div class="form-field">
+            <label asp-for="Status"></label>
+            <select asp-for="Status" class="form-control">
+                <option value="open">Открыта</option>
+                <option value="done">Готово</option>
+            </select>
+            <span asp-validation-for="Status" class="field-error"></span>
+        </div>
+    }
     <div class="form-field">
         <label asp-for="SprintId"></label>
         <select asp-for="SprintId" asp-items="ViewBag.SprintOptions" class="form-control">

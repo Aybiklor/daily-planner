@@ -3,14 +3,21 @@
 
 @{
     ViewData["Title"] = "Главная";
+    var hour = DateTime.Now.Hour;
+    var greeting = hour switch
+    {
+        >= 5 and < 12 => "Доброе утро",
+        >= 12 and < 18 => "Добрый день",
+        >= 18 and < 23 => "Добрый вечер",
+        _ => "Доброй ночи"
+    };
 }
 
 <div class="dashboard-page">
     <header class="page-heading">
         <div>
-            <p class="eyebrow">@Model.TodayLabel</p>
-            <h1>Доброе утро, <span id="dashboard-user-name">Иван</span> <span aria-hidden="true">👋</span></h1>
-            <p class="muted">Хороший день для важного</p>
+            <h1><span id="dashboard-greeting">@greeting</span>, <span id="dashboard-user-name">@((User.Identity?.Name ?? "Пользователь").Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])</span> <span aria-hidden="true">👋</span></h1>
+            <p class="muted">@Model.TodayLabel · @Model.TodayTasks.Count задач сегодня</p>
         </div>
         <a class="button button-primary" asp-controller="Tasks" asp-action="Create">
             <span aria-hidden="true">＋</span> Добавить задачу
@@ -18,28 +25,28 @@
     </header>
 
     <section class="summary-grid" aria-label="Сводка задач">
-        <article class="summary-card">
+        <a class="summary-card summary-card-link" asp-controller="Tasks" asp-action="Index" asp-route-scope="completed" aria-label="Показать все выполненные задачи">
             <span class="summary-label">Выполнено всего</span>
             <strong>@Model.CompletedTaskCount</strong>
             <span class="summary-note positive">Задач завершено</span>
-        </article>
-        <article class="summary-card">
+        </a>
+        <a class="summary-card summary-card-link" asp-controller="Tasks" asp-action="Index" asp-route-scope="today" aria-label="Показать оставшиеся задачи на сегодня">
             <span class="summary-label">Осталось сегодня</span>
             <strong>@Model.DueTodayCount</strong>
             <span class="summary-note">Срок сегодня</span>
-        </article>
-        <article class="summary-card">
+        </a>
+        <a class="summary-card summary-card-link" asp-controller="Tasks" asp-action="Index" asp-route-scope="overdue" aria-label="Показать просроченные задачи">
             <span class="summary-label">Просрочено</span>
             <strong class="@(Model.OverdueTaskCount > 0 ? "text-danger" : "")">@Model.OverdueTaskCount</strong>
             <span class="summary-note @(Model.OverdueTaskCount > 0 ? "negative" : "positive")">
                 @(Model.OverdueTaskCount > 0 ? "Требуют внимания" : "Всё под контролем")
             </span>
-        </article>
+        </a>
         <article class="summary-card sprint-summary">
             @if (Model.ActiveSprint is not null)
             {
                 <div class="sprint-summary-heading">
-                    <div><span class="summary-label">Активный спринт</span><span class="status-pill">Активен</span></div>
+                    <div><span class="summary-label">Спринт №@Model.ActiveSprint.Id</span><span class="status-pill">Активен</span></div>
                     <a asp-controller="Sprints" asp-action="Index">Открыть <span aria-hidden="true">→</span></a>
                 </div>
                 <strong class="sprint-title">@Model.ActiveSprint.Name</strong>
@@ -74,7 +81,11 @@
                     @foreach (var task in Model.TodayTasks)
                     {
                         <li class="task-row">
-                            <span class="task-check @(task.Status == "done" ? "checked" : "")" aria-hidden="true">@(task.Status == "done" ? "✓" : "")</span>
+                            <form asp-controller="Tasks" asp-action="SetStatus" asp-route-id="@task.Id" method="post">
+                                <input type="hidden" name="status" value="@(task.Status == "done" ? "open" : "done")" />
+                                <input type="hidden" name="returnTo" value="home" />
+                                <button class="task-check @(task.Status == "done" ? "checked" : "")" type="submit" title="@(task.Status == "done" ? "Вернуть задачу" : "Завершить задачу")" aria-label="@(task.Status == "done" ? "Вернуть задачу" : "Завершить задачу"): @task.Title">@(task.Status == "done" ? "✓" : "")</button>
+                            </form>
                             <div class="task-copy">
                                 <span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span>
                                 <span class="task-meta">@(task.SprintName ?? "Личное") · @(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "Без времени")</span>
@@ -116,8 +127,30 @@
             }
         </div>
 
+        <div class="panel statistics-panel">
+            <div class="panel-heading"><h2>Статистика</h2></div>
+            <div class="statistics-content">
+                <div class="statistics-ring" style="--progress: @(Model.CompletedTaskCount + Model.DueTodayCount == 0 ? 0 : (int)Math.Round(Model.CompletedTaskCount * 100d / (Model.CompletedTaskCount + Model.DueTodayCount)))%"><span><strong>@Model.CompletedTaskCount</strong><small>готово</small></span></div>
+                <div class="statistics-legend"><span>@Model.CompletedTaskCount задач выполнено</span><span>@Model.DueTodayCount задач осталось сегодня</span><span>@Model.OverdueTaskCount задач просрочено</span></div>
+            </div>
+        </div>
+
+        <div class="panel weekly-panel">
+            <div class="panel-heading"><h2>Статистика за неделю</h2></div>
+            <div class="weekly-content">
+                <div><strong>@Model.WeekCompletedCount задач</strong><span class="muted">готовы, срок на этой неделе</span></div>
+                <div class="weekly-bars" aria-label="Выполненные задачи по дням срока">
+                    @for (var index = 0; index < Model.WeekCompletedCounts.Count; index++)
+                    {
+                        var count = Model.WeekCompletedCounts[index];
+                        <div class="weekly-bar @(index == ((int)Model.Today.DayOfWeek + 6) % 7 ? "is-today" : "")"><span style="height: @(Math.Max(4, count * 16))px" title="@count задач"></span><small>@(new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" }[index])</small></div>
+                    }
+                </div>
+            </div>
+        </div>
+
         <div class="panel calendar-panel">
-            <div class="panel-heading"><h2>Календарь дедлайнов</h2><a asp-controller="Calendar" asp-action="Index">Открыть календарь <span aria-hidden="true">→</span></a></div>
+            <div class="panel-heading"><h2>Календарь задач и спринтов</h2><a asp-controller="Calendar" asp-action="Index">Открыть календарь <span aria-hidden="true">→</span></a></div>
             <div class="calendar-month">@Model.MonthLabel</div>
             <div class="calendar-grid" aria-label="Календарь на @Model.MonthLabel">
                 @foreach (var dayName in new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" })
@@ -130,16 +163,34 @@
                 }
                 @foreach (var day in Model.CalendarDays)
                 {
-                    <span class="calendar-day @(day.IsToday ? "is-today" : "") @(day.TaskCount > 0 ? "has-tasks" : "")">
+                    <a class="calendar-day @(day.IsToday ? "is-today" : "") @(day.TaskCount > 0 ? "has-tasks" : "") @(day.SprintNames.Count > 0 ? "has-sprint" : "")"
+                       asp-controller="Calendar" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-route-day="@day.Day"
+                       aria-label="@day.Day @Model.MonthLabel: задач @day.TaskCount, спринты: @(day.SprintNames.Count == 0 ? "нет" : string.Join(", ", day.SprintNames))">
                         @day.Day
                         @if (day.TaskCount > 0)
                         {
-                            <i aria-label="Задач: @day.TaskCount"></i>
+                            <i aria-hidden="true"></i>
                         }
-                    </span>
+                        @if (day.SprintNames.Count > 0)
+                        {
+                            <span class="sprint-dot" aria-hidden="true"></span>
+                        }
+                    </a>
                 }
             </div>
-            <p class="calendar-caption">Точки показывают дни с задачами</p>
+            <p class="calendar-caption">Точка — дедлайн задачи · контур — день спринта</p>
+            @if (Model.CalendarSprints.Count > 0)
+            {
+                <div class="calendar-sprint-list" aria-label="Спринты месяца">
+                    @foreach (var sprint in Model.CalendarSprints)
+                    {
+                        <a asp-controller="Sprints" asp-action="Details" asp-route-id="@sprint.Id">
+                            <strong>@sprint.Name</strong>
+                            <span>@sprint.StartDate.ToString("d MMM", CultureInfo.GetCultureInfo("ru-RU")) — @sprint.EndDate.ToString("d MMM", CultureInfo.GetCultureInfo("ru-RU"))</span>
+                        </a>
+                    }
+                </div>
+            }
         </div>
     </section>
 </div>

@@ -63,7 +63,7 @@
                         {
                             <li>
                                 <span class="selected-task-time">@(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "—")</span>
-                                <span class="selected-task-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</small></span>
+                                <span class="selected-task-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @(task.Status == "done" ? "Готово" : "Открыта")</small></span>
                                 <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
                             </li>
                         }

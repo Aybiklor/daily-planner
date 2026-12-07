@@ -1,11 +1,22 @@
-@model daily_planner.Models.TaskListViewModel
+@model TaskListViewModel
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Все задачи";
-    var filters = new (string? Value, string Label)[]
+    string SortUrl(string field) => Url.Action("Index", new
     {
-        (null, "Все"), ("open", "Открытые"), ("in_progress", "В работе"), ("done", "Выполненные")
-    };
+        status = Model.StatusFilter,
+        scope = Model.ScopeFilter,
+        q = Model.SearchQuery,
+        sprintId = Model.SprintFilter,
+        from = Model.DueFrom?.ToString("yyyy-MM-dd"),
+        to = Model.DueTo?.ToString("yyyy-MM-dd"),
+        due = Model.DueMode == "any" ? null : Model.DueMode,
+        sort = field,
+        direction = Model.SortBy == field && !Model.Descending ? "desc" : "asc"
+    }) ?? "#";
+    string SortArrow(string field) => Model.SortBy == field ? (Model.Descending ? "↓" : "↑") : "↕";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 
 <div class="tasks-page">
@@ -13,7 +24,7 @@
         <div>
             <p class="eyebrow">Планирование</p>
             <h1>Все задачи</h1>
-            <p class="muted">Всего задач: @Model.TotalCount</p>
+            <p class="muted">Показано @Model.Tasks.Count из @Model.TotalCount</p>
         </div>
         <a class="button button-primary" asp-action="Create"><span aria-hidden="true">＋</span> Добавить задачу</a>
     </header>
@@ -23,19 +34,68 @@
         <div class="notice-success" role="status">@message</div>
     }
 
-    <nav class="task-filters" aria-label="Фильтр задач">
-        @foreach (var filter in filters)
-        {
-            var selected = Model.StatusFilter == filter.Value;
-            <a class="filter-link @(selected ? "selected" : "")" asp-action="Index" asp-route-status="@filter.Value">@filter.Label</a>
-        }
+    <nav class="task-quick-filters" aria-label="Быстрые фильтры">
+        <a class="filter-link @(Model.ScopeFilter is null ? "selected" : "")" asp-action="Index">Все задачи</a>
+        <a class="filter-link @(Model.ScopeFilter == "today" ? "selected" : "")" asp-action="Index" asp-route-scope="today">На сегодня</a>
+        <a class="filter-link @(Model.ScopeFilter == "overdue" ? "selected" : "")" asp-action="Index" asp-route-scope="overdue">Просроченные</a>
+        <a class="filter-link @(Model.ScopeFilter == "completed" ? "selected" : "")" asp-action="Index" asp-route-scope="completed">Выполненные</a>
     </nav>
 
-    <section class="panel task-table-panel">
+    <form class="task-filter-panel" asp-action="Index" method="get" role="search">
+        @if (Model.ScopeFilter is not null)
+        {
+            <input type="hidden" name="scope" value="@Model.ScopeFilter" />
+        }
+        <div class="task-filter-grid">
+            <label class="form-field task-filter-search"><span>Поиск</span><input class="form-control" type="search" name="q" value="@Model.SearchQuery" placeholder="Название или описание" /></label>
+            <label class="form-field"><span>Статус</span><select class="form-control" name="status">
+                <option value="">Все статусы</option>
+                <option value="open" selected="@(Model.StatusFilter == "open")">Открыта</option>
+                <option value="done" selected="@(Model.StatusFilter == "done")">Готово</option>
+            </select></label>
+            <label class="form-field"><span>Спринт</span><select class="form-control" name="sprintId">
+                <option value="">Все спринты</option>
+                @foreach (var sprint in Model.Sprints)
+                {
+                    <option value="@sprint.Id" selected="@(Model.SprintFilter == sprint.Id)">@sprint.Name</option>
+                }
+            </select></label>
+            <label class="form-field"><span>Срок</span><select class="form-control" name="due">
+                <option value="any" selected="@(Model.DueMode == "any")">Любой</option>
+                <option value="dated" selected="@(Model.DueMode == "dated")">Со сроком</option>
+                <option value="undated" selected="@(Model.DueMode == "undated")">Без срока</option>
+            </select></label>
+            <label class="form-field"><span>Дата с</span><input class="form-control" type="date" name="from" value="@(Model.DueFrom?.ToString("yyyy-MM-dd"))" /></label>
+            <label class="form-field"><span>Дата по</span><input class="form-control" type="date" name="to" value="@(Model.DueTo?.ToString("yyyy-MM-dd"))" /></label>
+            <label class="form-field"><span>Сортировать по</span><select class="form-control" name="sort">
+                <option value="due" selected="@(Model.SortBy == "due")">Сроку</option>
+                <option value="title" selected="@(Model.SortBy == "title")">Названию</option>
+                <option value="description" selected="@(Model.SortBy == "description")">Описанию</option>
+                <option value="priority" selected="@(Model.SortBy == "priority")">Приоритету</option>
+                <option value="status" selected="@(Model.SortBy == "status")">Статусу</option>
+                <option value="sprint" selected="@(Model.SortBy == "sprint")">Спринту</option>
+                <option value="created" selected="@(Model.SortBy == "created")">Дате создания</option>
+            </select></label>
+            <label class="form-field"><span>Порядок</span><select class="form-control" name="direction">
+                <option value="asc" selected="@(!Model.Descending)">По возрастанию</option>
+                <option value="desc" selected="@Model.Descending">По убыванию</option>
+            </select></label>
+        </div>
+        @if (Model.FilterError is not null)
+        {
+            <p class="field-error" role="alert">@Model.FilterError</p>
+        }
+        <div class="task-filter-actions">
+            <button class="button button-primary" type="submit">Применить фильтры</button>
+            <a class="button button-secondary" asp-action="Index">Сбросить</a>
+        </div>
+    </form>
+
+    <section class="panel task-table-panel" aria-label="Найденные задачи">
         @if (Model.Tasks.Count == 0)
         {
             <div class="empty-state task-empty">
-                @(Model.TotalCount == 0 ? "Пока задач нет. Добавь первую задачу." : "В этом статусе задач нет.")
+                @(Model.TotalCount == 0 ? "Пока задач нет. Добавьте первую задачу." : Model.FilterError ?? "По выбранным условиям задач нет. Попробуйте изменить фильтры.")
             </div>
         }
         else
@@ -43,31 +103,42 @@
             <div class="task-table-scroll">
                 <table class="task-table">
                     <thead>
-                        <tr><th>Задача</th><th>Срок</th><th>Приоритет</th><th>Статус</th><th>Спринт</th><th><span class="visually-hidden">Действия</span></th></tr>
+                        <tr>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("title"))">Задача <span>@SortArrow("title")</span></a></th>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("due"))">Срок <span>@SortArrow("due")</span></a></th>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("priority"))">Приоритет <span>@SortArrow("priority")</span></a></th>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("status"))">Статус <span>@SortArrow("status")</span></a></th>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("sprint"))">Спринт <span>@SortArrow("sprint")</span></a></th>
+                            <th scope="col"><a class="task-sort-link" href="@(SortUrl("created"))">Создана <span>@SortArrow("created")</span></a></th>
+                            <th scope="col"><span class="visually-hidden">Действия</span></th>
+                        </tr>
                     </thead>
                     <tbody>
                         @foreach (var task in Model.Tasks)
                         {
                             <tr>
-                                <td class="task-title-cell">
-                                    <strong>@task.Title</strong>
+                                <td class="task-title-cell" data-label="Задача">
+                                    <a asp-action="Edit" asp-route-id="@task.Id">@task.Title</a>
                                     @if (!string.IsNullOrWhiteSpace(task.Description))
                                     {
-                                        <small>@task.Description</small>
+                                        <small title="@task.Description">@task.Description</small>
                                     }
                                 </td>
-                                <td>@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</td>
-                                <td><span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span></td>
-                                <td><span class="task-status status-@task.Status">@(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</span></td>
-                                <td>@(task.SprintName ?? "—")</td>
-                                <td>
+                                <td class="task-due-cell" data-label="Срок">@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy · HH:mm", CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</td>
+                                <td data-label="Приоритет"><span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span></td>
+                                <td data-label="Статус"><span class="task-status status-@task.Status">@(task.Status == "done" ? "Готово" : "Открыта")</span></td>
+                                <td class="task-sprint-cell" data-label="Спринт">@(task.SprintName ?? "Без спринта")</td>
+                                <td class="task-created-cell" data-label="Создана">@task.CreatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.GetCultureInfo("ru-RU"))</td>
+                                <td data-label="Действия">
                                     <div class="task-actions">
-                                        <a class="text-action" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
                                         <form asp-action="SetStatus" asp-route-id="@task.Id" method="post">
                                             <input type="hidden" name="status" value="@(task.Status == "done" ? "open" : "done")" />
-                                            <button class="text-action" type="submit">@(task.Status == "done" ? "Вернуть" : "Готово")</button>
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                            <button class="text-action" type="submit">@(task.Status == "done" ? "Вернуть" : "Завершить")</button>
                                         </form>
+                                        <a class="text-action" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
                                         <form asp-action="Delete" asp-route-id="@task.Id" method="post" onsubmit="return confirm('Удалить задачу?');">
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
                                             <button class="text-action danger-action" type="submit">Удалить</button>
                                         </form>
                                     </div>

@@ -31,7 +31,7 @@
                     <li class="task-row">
                         <span class="task-check @(task.Status == "done" ? "checked" : "")" aria-hidden="true">@(task.Status == "done" ? "✓" : "")</span>
                         <span class="task-copy"><span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span><span class="task-meta">@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</span></span>
-                        <span class="task-status status-@task.Status">@(task.Status switch { "done" => "Готово", "in_progress" => "В работе", _ => "Открыта" })</span>
+                        <span class="task-status status-@task.Status">@(task.Status == "done" ? "Готово" : "Открыта")</span>
                         <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
                     </li>
                 }

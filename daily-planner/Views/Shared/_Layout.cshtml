@@ -1,3 +1,14 @@
+@inject daily_planner.Data.SprintRepository SprintRepository
+@inject daily_planner.Data.TaskRepository TaskRepository
+@{
+    var profileName = User.Identity?.Name ?? "Пользователь";
+    var profileInitials = string.Concat(profileName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0])).ToUpperInvariant();
+    var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var sidebarSprint = await SprintRepository.GetActiveAsync();
+    var sidebarTasks = sidebarSprint is null ? [] : (await TaskRepository.GetAllAsync()).Where(task => task.SprintId == sidebarSprint.Id).ToArray();
+    var sidebarDoneCount = sidebarTasks.Count(task => task.Status == "done");
+    var sidebarProgress = sidebarTasks.Length == 0 ? 0 : (int)Math.Round(sidebarDoneCount * 100d / sidebarTasks.Length);
+}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -6,36 +17,51 @@
     <title>@ViewData["Title"] — ежедневник</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body data-user-id="@userId">
     <div class="app-shell">
         <aside class="sidebar">
-            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">◇</span> ежедневник</a>
-            <div class="sidebar-search"><span aria-hidden="true">⌕</span><span>Поиск</span></div>
+            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">◇</span><span>ежедневник</span></a>
+            <a class="sidebar-search" asp-controller="Tasks" asp-action="Index" aria-label="Перейти к поиску задач"><svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg><span>Поиск задач</span></a>
             <span class="nav-caption">ПЛАНИРОВАНИЕ</span>
             <nav class="primary-nav" aria-label="Основная навигация">
-                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index"><span>⌂</span>Главная</a>
-                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index"><span>☷</span>Все задачи</a>
-                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index"><span>▦</span>Календарь</a>
-                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index"><span>◷</span>Спринты</a>
-                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index"><span>⚙</span>Настройки</a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index" aria-label="Главная" title="Главная"><svg class="icon" aria-hidden="true"><use href="/icons.svg#home"></use></svg><span>Главная</span></a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index" aria-label="Все задачи" title="Все задачи"><svg class="icon" aria-hidden="true"><use href="/icons.svg#tasks"></use></svg><span>Все задачи</span></a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index" aria-label="Календарь" title="Календарь"><svg class="icon" aria-hidden="true"><use href="/icons.svg#calendar"></use></svg><span>Календарь</span></a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index" aria-label="Спринты" title="Спринты"><svg class="icon" aria-hidden="true"><use href="/icons.svg#sprint"></use></svg><span>Спринты</span></a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index" aria-label="Настройки" title="Настройки"><svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg><span>Настройки</span></a>
             </nav>
-            <div class="sidebar-sprint">
-                <span class="nav-caption">АКТИВНЫЙ СПРИНТ</span>
-                <strong>Планирование задач</strong>
-                <span class="muted">Следите за прогрессом на главной</span>
-            </div>
-            <div class="sidebar-profile"><span class="avatar" id="profile-initials">ИИ</span><span><strong id="profile-display-name">Иван Иванов</strong><small>Личный профиль</small></span></div>
+            @if (sidebarSprint is not null)
+            {
+                <a class="sidebar-sprint" asp-controller="Sprints" asp-action="Details" asp-route-id="@sidebarSprint.Id">
+                    <span class="nav-caption">АКТИВНЫЙ СПРИНТ</span>
+                    <strong>@sidebarSprint.Name</strong>
+                    <span class="muted">Прогресс — @sidebarDoneCount/@sidebarTasks.Length задач</span>
+                    <span class="progress-track" role="progressbar" aria-label="Прогресс спринта" aria-valuenow="@sidebarProgress" aria-valuemin="0" aria-valuemax="100"><span style="width: @sidebarProgress%"></span></span>
+                    <span class="muted">До @sidebarSprint.EndDate.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</span>
+                </a>
+            }
+            <div class="sidebar-profile"><span class="avatar" id="profile-initials">@profileInitials</span><span><strong id="profile-display-name">@profileName</strong><small>Личный аккаунт</small></span><form asp-controller="Account" asp-action="Logout" method="post"><button type="submit" class="profile-logout" title="Выйти" aria-label="Выйти из аккаунта"><svg class="icon" aria-hidden="true"><use href="/icons.svg#logout"></use></svg></button></form></div>
         </aside>
+        @if (ViewContext.RouteData.Values["controller"]?.ToString() != "Home")
+        {
+            <header class="mobile-topbar">
+                <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">◇</span><span>ежедневник</span></a>
+                <div class="mobile-topbar-actions">
+                    <a class="mobile-add" asp-controller="Tasks" asp-action="Create" aria-label="Добавить задачу"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg></a>
+                    <a class="avatar" asp-controller="Settings" asp-action="Index" aria-label="Открыть настройки">@profileInitials</a>
+                </div>
+            </header>
+        }
         <main class="main-content" role="main">
             @RenderBody()
         </main>
     </div>
     <nav class="mobile-nav" aria-label="Мобильная навигация">
-        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index" aria-label="Главная">⌂</a>
-        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index" aria-label="Задачи">☷</a>
-        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index" aria-label="Календарь">▦</a>
-        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index" aria-label="Спринты">◷</a>
-        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index" aria-label="Настройки">⚙</a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons.svg#home"></use></svg><span>Главная</span></a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Tasks" ? "active" : "")" asp-controller="Tasks" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons.svg#tasks"></use></svg><span>Задачи</span></a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="Calendar" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons.svg#calendar"></use></svg><span>Календарь</span></a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Sprints" ? "active" : "")" asp-controller="Sprints" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons.svg#sprint"></use></svg><span>Спринты</span></a>
+        <a class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index"><svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg><span>Настройки</span></a>
     </nav>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
