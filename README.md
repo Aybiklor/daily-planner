@@ -1,13 +1,25 @@
 # Ежедневник
 
-ASP.NET Core 9 and PostgreSQL task planner based on the Figma layout.
+ASP.NET Core 9, PostgreSQL и Caddy.
 
-```powershell
-docker compose up -d
-dotnet run --project daily-planner/daily-planner.csproj
+На VPS с установленными Docker и Docker Compose:
+
+```bash
+cp .env.example .env
+nano .env
+docker compose up -d --build
 ```
 
-Open the address printed by `dotnet run` and register an account. Each account
-has its own tasks and sprints. The old shared records are removed automatically
-on the first auth migration. See [database setup](daily-planner/Database/README.md)
-for connection settings and volume behavior.
+В `.env` задайте длинный случайный `POSTGRES_PASSWORD`. Для HTTPS укажите
+`DOMAIN=planner.example.com` и направьте A-запись домена на IP VPS. Откройте
+порты 80 и 443 в firewall. Caddy получит сертификат автоматически.
+Если домена пока нет, оставьте `DOMAIN=:80` и откройте `http://IP_VPS`.
+
+После запуска зарегистрируйте аккаунт в браузере. Данные PostgreSQL и ключи
+авторизации хранятся в Docker volumes и переживают пересоздание контейнеров.
+Команды обновления: `git pull && docker compose up -d --build`.
+Состояние сервисов: `docker compose ps`; логи: `docker compose logs -f app`.
+
+При переносе существующего volume PostgreSQL пароль в `.env` должен совпадать
+с паролем этой базы. Настройки базы описаны в
+[документации](daily-planner/Database/README.md).

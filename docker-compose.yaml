@@ -4,19 +4,36 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: daily_planner
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
-      TZ: Europe/Moscow
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./daily-planner/Database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d daily_planner"]
+      test: [CMD-SHELL, "pg_isready -U postgres -d daily_planner"]
       interval: 5s
-      timeout: 3s
       retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      DataProtectionKeysPath: /app/keys
+      ConnectionStrings__PostgreSql: "Host=postgres;Database=daily_planner;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    volumes: [keys:/app/keys]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    depends_on: [app]
 
 volumes:
   postgres_data:
+  keys:
+  caddy_data:

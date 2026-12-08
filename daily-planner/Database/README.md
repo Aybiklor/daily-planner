@@ -1,15 +1,10 @@
 # PostgreSQL
 
-Run `docker compose up -d` from the repository root, then start the application:
-
-```powershell
-dotnet run --project daily-planner/daily-planner.csproj
-```
-
-Compose exposes PostgreSQL on `localhost:5433` by default, avoiding a local
-Windows PostgreSQL service on port 5432. The development connection string
-matches this port. Override `POSTGRES_PORT`, `POSTGRES_PASSWORD`, and
-`ConnectionStrings__PostgreSql` together when changing the connection.
+`docker compose up -d --build` запускает PostgreSQL вместе с приложением.
+База доступна только внутри сети Docker. Пароль задаётся в `.env` через
+`POSTGRES_PASSWORD`; `ConnectionStrings__PostgreSql` передаётся приложению
+автоматически. Для локального запуска через `dotnet run` потребуется отдельно
+доступный PostgreSQL и собственная строка подключения.
 
 At startup the application applies `migration-auth.sql`, `migration-status.sql`,
 and `schema.sql` in a
