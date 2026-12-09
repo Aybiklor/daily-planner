@@ -5,6 +5,7 @@ namespace daily_planner.Models;
 public sealed class DashboardViewModel
 {
     public required DateOnly Today { get; init; }
+    public required string ZoneName { get; init; }
     public required string TodayLabel { get; init; }
     public required IReadOnlyList<TaskItem> TodayTasks { get; init; }
     public required IReadOnlyList<TaskItem> UpcomingTasks { get; init; }

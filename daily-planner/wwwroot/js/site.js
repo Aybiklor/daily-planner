@@ -1,4 +1,17 @@
 (() => {
+    // Keep server-side dates aligned with the device's time zone, including DST.
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) {
+        const current = document.cookie.split("; ").find(part => part.startsWith("planner_tz="))?.slice(11);
+        if (current !== encodeURIComponent(zone)) {
+            document.cookie = `planner_tz=${encodeURIComponent(zone)}; Path=/; SameSite=Lax; Max-Age=31536000`;
+            if (document.cookie.split("; ").some(part => part === `planner_tz=${encodeURIComponent(zone)}`)) {
+                window.location.reload();
+                return;
+            }
+        }
+    }
+
     const greetingElement = document.getElementById("dashboard-greeting");
     if (greetingElement) {
         const updateGreeting = () => {
@@ -10,53 +23,6 @@
         };
         updateGreeting();
         window.setInterval(updateGreeting, 60_000);
-    }
-
-    const storageKey = `daily-planner-settings-${document.body.dataset.userId || "anonymous"}`;
-    const fields = [
-        "pref-deadlines",
-        "pref-daily-summary",
-        "pref-sprint-reminder",
-        "pref-week-start",
-        "pref-time-format",
-        "pref-show-completed"
-    ];
-
-    const getStoredSettings = () => {
-        try {
-            return JSON.parse(localStorage.getItem(storageKey) || "{}");
-        } catch {
-            return {};
-        }
-    };
-
-    const savedSettings = getStoredSettings();
-    const settingsForm = document.getElementById("settings-form");
-
-    if (settingsForm) {
-        for (const id of fields) {
-            const field = document.getElementById(id);
-            if (!field || !(id in savedSettings)) continue;
-            if (field.type === "checkbox") field.checked = Boolean(savedSettings[id]);
-            else field.value = savedSettings[id];
-        }
-
-        settingsForm.addEventListener("submit", event => {
-            event.preventDefault();
-            const settings = {};
-            for (const id of fields) {
-                const field = document.getElementById(id);
-                if (field) settings[id] = field.type === "checkbox" ? field.checked : field.value;
-            }
-
-            const status = document.getElementById("settings-save-status");
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(settings));
-                if (status) status.textContent = "Изменения сохранены в этом браузере.";
-            } catch {
-                if (status) status.textContent = "Браузер не разрешил сохранить изменения.";
-            }
-        });
     }
 
 })();

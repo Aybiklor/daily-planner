@@ -1,6 +1,7 @@
 using daily_planner.Data;
 using daily_planner.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using System.Diagnostics;
 
 namespace daily_planner.Controllers
@@ -9,11 +10,13 @@ namespace daily_planner.Controllers
     {
         private readonly TaskRepository _taskRepository;
         private readonly SprintRepository _sprintRepository;
+        private readonly UserClock _clock;
 
-        public HomeController(TaskRepository taskRepository, SprintRepository sprintRepository)
+        public HomeController(TaskRepository taskRepository, SprintRepository sprintRepository, UserClock clock)
         {
             _taskRepository = taskRepository;
             _sprintRepository = sprintRepository;
+            _clock = clock;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -21,11 +24,12 @@ namespace daily_planner.Controllers
             var tasks = await _taskRepository.GetAllAsync(cancellationToken);
             var sprint = await _sprintRepository.GetActiveAsync(cancellationToken);
             var sprints = await _sprintRepository.GetAllAsync(cancellationToken);
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = _clock.Today;
+            var nowUtc = DateTimeOffset.UtcNow;
 
             DateOnly? LocalDueDate(TaskItem task) => task.DueAt is null
                 ? null
-                : DateOnly.FromDateTime(task.DueAt.Value.ToLocalTime().DateTime);
+                : _clock.LocalDate(task.DueAt.Value);
 
             var todayTasks = tasks
                 .Where(task => LocalDueDate(task) == today)
@@ -33,7 +37,7 @@ namespace daily_planner.Controllers
                 .ToList();
 
             var upcomingTasks = tasks
-                .Where(task => task.Status != "done" && LocalDueDate(task) >= today)
+                .Where(task => task.Status != "done" && task.DueAt >= nowUtc)
                 .OrderBy(task => task.DueAt)
                 .Take(4)
                 .ToList();
@@ -69,7 +73,8 @@ namespace daily_planner.Controllers
             var model = new DashboardViewModel
             {
                 Today = today,
-                TodayLabel = DateTime.Today.ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")),
+                TodayLabel = today.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")),
+                ZoneName = _clock.ZoneName,
                 TodayTasks = todayTasks,
                 UpcomingTasks = upcomingTasks,
                 CalendarDays = calendarDays,
@@ -77,8 +82,8 @@ namespace daily_planner.Controllers
                 CalendarLeadingDays = ((int)monthStart.DayOfWeek + 6) % 7,
                 ActiveSprint = sprint,
                 CompletedTaskCount = tasks.Count(task => task.Status == "done"),
-                DueTodayCount = todayTasks.Count(task => task.Status != "done"),
-                OverdueTaskCount = tasks.Count(task => task.Status != "done" && LocalDueDate(task) < today),
+                DueTodayCount = todayTasks.Count(task => task.Status != "done" && task.DueAt >= nowUtc),
+                OverdueTaskCount = tasks.Count(task => task.Status != "done" && task.DueAt < nowUtc),
                 SprintTaskCount = sprintTasks.Length,
                 SprintCompletedTaskCount = sprintTasks.Count(task => task.Status == "done"),
                 WeekCompletedCounts = weekCompletedCounts
@@ -93,6 +98,7 @@ namespace daily_planner.Controllers
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        [AllowAnonymous]
         public IActionResult Error()
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

@@ -1,5 +1,6 @@
 @model TaskListViewModel
 @using System.Globalization
+@inject daily_planner.Data.UserClock Clock
 
 @{
     ViewData["Title"] = "Все задачи";
@@ -16,6 +17,13 @@
         direction = Model.SortBy == field && !Model.Descending ? "desc" : "asc"
     }) ?? "#";
     string SortArrow(string field) => Model.SortBy == field ? (Model.Descending ? "↓" : "↑") : "↕";
+    string PageUrl(int target) => Url.Action("Index", new
+    {
+        status = Model.StatusFilter, scope = Model.ScopeFilter, q = Model.SearchQuery,
+        sprintId = Model.SprintFilter, from = Model.DueFrom?.ToString("yyyy-MM-dd"),
+        to = Model.DueTo?.ToString("yyyy-MM-dd"), due = Model.DueMode == "any" ? null : Model.DueMode,
+        sort = Model.SortBy, direction = Model.Descending ? "desc" : "asc", page = target
+    }) ?? "#";
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 
@@ -24,9 +32,9 @@
         <div>
             <p class="eyebrow">Планирование</p>
             <h1>Все задачи</h1>
-            <p class="muted">Показано @Model.Tasks.Count из @Model.TotalCount</p>
+            <p class="muted">Показано @Model.Tasks.Count из @Model.MatchingCount найденных · всего @Model.TotalCount</p>
         </div>
-        <a class="button button-primary" asp-action="Create"><span aria-hidden="true">＋</span> Добавить задачу</a>
+        <a class="button button-primary" asp-action="Create" asp-route-returnUrl="@returnUrl"><span aria-hidden="true">＋</span> Добавить задачу</a>
     </header>
 
     @if (TempData["SuccessMessage"] is string message)
@@ -118,17 +126,17 @@
                         {
                             <tr>
                                 <td class="task-title-cell" data-label="Задача">
-                                    <a asp-action="Edit" asp-route-id="@task.Id">@task.Title</a>
+                                    <a asp-action="Edit" asp-route-id="@task.Id" asp-route-returnUrl="@returnUrl">@task.Title</a>
                                     @if (!string.IsNullOrWhiteSpace(task.Description))
                                     {
                                         <small title="@task.Description">@task.Description</small>
                                     }
                                 </td>
-                                <td class="task-due-cell" data-label="Срок">@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy · HH:mm", CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</td>
+                                <td class="task-due-cell" data-label="Срок">@(task.DueAt.HasValue ? Clock.Local(task.DueAt.Value).ToString("d MMM yyyy · HH:mm", CultureInfo.GetCultureInfo("ru-RU")) : "Без срока")</td>
                                 <td data-label="Приоритет"><span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span></td>
                                 <td data-label="Статус"><span class="task-status status-@task.Status">@(task.Status == "done" ? "Готово" : "Открыта")</span></td>
                                 <td class="task-sprint-cell" data-label="Спринт">@(task.SprintName ?? "Без спринта")</td>
-                                <td class="task-created-cell" data-label="Создана">@task.CreatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.GetCultureInfo("ru-RU"))</td>
+                                <td class="task-created-cell" data-label="Создана">@Clock.Local(task.CreatedAt).ToString("d MMM yyyy", CultureInfo.GetCultureInfo("ru-RU"))</td>
                                 <td data-label="Действия">
                                     <div class="task-actions">
                                         <form asp-action="SetStatus" asp-route-id="@task.Id" method="post">
@@ -136,7 +144,7 @@
                                             <input type="hidden" name="returnUrl" value="@returnUrl" />
                                             <button class="text-action" type="submit">@(task.Status == "done" ? "Вернуть" : "Завершить")</button>
                                         </form>
-                                        <a class="text-action" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                                        <a class="text-action" asp-action="Edit" asp-route-id="@task.Id" asp-route-returnUrl="@returnUrl">Изменить</a>
                                         <form asp-action="Delete" asp-route-id="@task.Id" method="post" onsubmit="return confirm('Удалить задачу?');">
                                             <input type="hidden" name="returnUrl" value="@returnUrl" />
                                             <button class="text-action danger-action" type="submit">Удалить</button>
@@ -150,4 +158,13 @@
             </div>
         }
     </section>
+    @if (Model.MatchingCount > Model.PageSize)
+    {
+        var pageCount = (Model.MatchingCount + Model.PageSize - 1) / Model.PageSize;
+        <nav class="task-pagination" aria-label="Страницы задач">
+            @if (Model.Page > 1) { <a class="button button-secondary" href="@PageUrl(Model.Page - 1)">← Назад</a> }
+            <span>Страница @Model.Page из @pageCount</span>
+            @if (Model.Page < pageCount) { <a class="button button-secondary" href="@PageUrl(Model.Page + 1)">Вперёд →</a> }
+        </nav>
+    }
 </div>

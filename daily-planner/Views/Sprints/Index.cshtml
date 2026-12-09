@@ -10,6 +10,9 @@
         <a class="button button-primary" asp-action="Create"><span aria-hidden="true">＋</span> Добавить спринт</a>
     </header>
 
+    @if (TempData["SuccessMessage"] is string message) { <div class="notice-success" role="status">@message</div> }
+    <p class="muted">Если сроки спринтов пересекаются, активным считается начавшийся позже.</p>
+
     @if (Model.Sprints.Count == 0)
     {
         <section class="panel empty-sprint-panel">
@@ -24,7 +27,7 @@
             {
                 <article class="panel sprint-card">
                     <div class="sprint-card-heading">
-                        <span class="sprint-state state-@card.Sprint.Status">@(card.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", _ => "Запланирован" })</span>
+                        <span class="sprint-state state-@card.Sprint.Status">@(card.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", "expired" => "Истёк", "overlap" => "Пересекается", _ => "Запланирован" })</span>
                         <a class="text-action" asp-action="Details" asp-route-id="@card.Sprint.Id">Подробнее →</a>
                     </div>
                     <h2>@card.Sprint.Name</h2>

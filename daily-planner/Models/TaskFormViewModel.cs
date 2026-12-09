@@ -5,6 +5,7 @@ namespace daily_planner.Models;
 public sealed class TaskFormViewModel
 {
     public int? Id { get; set; }
+    public string? ReturnUrl { get; set; }
 
     [Required(ErrorMessage = "Введите название задачи.")]
     [StringLength(200, ErrorMessage = "Название не должно быть длиннее 200 символов.")]

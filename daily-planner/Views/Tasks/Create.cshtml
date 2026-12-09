@@ -5,14 +5,15 @@
 }
 
 <div class="tasks-page form-page">
-    <a class="back-link" asp-action="Index">← Все задачи</a>
+    <a class="back-link" href="@(Model.ReturnUrl ?? Url.Action("Index"))">← Назад</a>
     <header class="page-heading form-heading"><div><p class="eyebrow">Планирование</p><h1>Новая задача</h1></div></header>
     <section class="panel task-form-panel">
         <form asp-action="Create" method="post">
+            <input asp-for="ReturnUrl" type="hidden" />
             <partial name="_TaskFormFields" model="Model" />
             <div class="form-actions">
                 <button class="button button-primary" type="submit">Создать задачу</button>
-                <a class="button button-secondary" asp-action="Index">Отмена</a>
+                <a class="button button-secondary" href="@(Model.ReturnUrl ?? Url.Action("Index"))">Отмена</a>
             </div>
         </form>
     </section>

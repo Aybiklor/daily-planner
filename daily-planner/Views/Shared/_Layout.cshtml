@@ -5,9 +5,8 @@
     var profileInitials = string.Concat(profileName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0])).ToUpperInvariant();
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var sidebarSprint = await SprintRepository.GetActiveAsync();
-    var sidebarTasks = sidebarSprint is null ? [] : (await TaskRepository.GetAllAsync()).Where(task => task.SprintId == sidebarSprint.Id).ToArray();
-    var sidebarDoneCount = sidebarTasks.Count(task => task.Status == "done");
-    var sidebarProgress = sidebarTasks.Length == 0 ? 0 : (int)Math.Round(sidebarDoneCount * 100d / sidebarTasks.Length);
+    var sidebarStats = sidebarSprint is null ? (Total: 0, Done: 0) : await TaskRepository.GetSprintStatsAsync(sidebarSprint.Id);
+    var sidebarProgress = sidebarStats.Total == 0 ? 0 : (int)Math.Round(sidebarStats.Done * 100d / sidebarStats.Total);
 }
 <!DOCTYPE html>
 <html lang="ru">
@@ -18,6 +17,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body data-user-id="@userId">
+    <a class="skip-link" href="#main-content">Перейти к содержимому</a>
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">◇</span><span>ежедневник</span></a>
@@ -35,7 +35,7 @@
                 <a class="sidebar-sprint" asp-controller="Sprints" asp-action="Details" asp-route-id="@sidebarSprint.Id">
                     <span class="nav-caption">АКТИВНЫЙ СПРИНТ</span>
                     <strong>@sidebarSprint.Name</strong>
-                    <span class="muted">Прогресс — @sidebarDoneCount/@sidebarTasks.Length задач</span>
+                    <span class="muted">Прогресс — @sidebarStats.Done/@sidebarStats.Total задач</span>
                     <span class="progress-track" role="progressbar" aria-label="Прогресс спринта" aria-valuenow="@sidebarProgress" aria-valuemin="0" aria-valuemax="100"><span style="width: @sidebarProgress%"></span></span>
                     <span class="muted">До @sidebarSprint.EndDate.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</span>
                 </a>
@@ -52,7 +52,7 @@
                 </div>
             </header>
         }
-        <main class="main-content" role="main">
+        <main class="main-content" id="main-content" tabindex="-1" role="main">
             @RenderBody()
         </main>
     </div>

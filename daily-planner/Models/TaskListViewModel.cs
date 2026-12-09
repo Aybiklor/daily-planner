@@ -15,4 +15,8 @@ public sealed class TaskListViewModel
     public required bool Descending { get; init; }
     public string? FilterError { get; init; }
     public required int TotalCount { get; init; }
+    public required int MatchingCount { get; init; }
+    public required int Page { get; init; }
+    public required int PageSize { get; init; }
+    public required string ZoneName { get; init; }
 }

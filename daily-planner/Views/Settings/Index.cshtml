@@ -1,3 +1,4 @@
+@inject daily_planner.Data.UserClock Clock
 @{
     ViewData["Title"] = "Настройки";
 }
@@ -7,42 +8,31 @@
     {
         <div class="notice-success" role="status">@message</div>
     }
-    <form id="settings-form">
+    <div>
         <header class="page-heading settings-heading">
             <div><p class="eyebrow">Профиль и предпочтения</p><h1>Настройки</h1><p class="muted">Параметры ежедневника</p></div>
-            <button class="button button-primary" type="submit">Сохранить изменения</button>
         </header>
 
         <div class="settings-grid">
             <section class="panel settings-card">
                 <h2>Личный профиль</h2>
-                <p class="settings-description">Данные вашего аккаунта.</p>
+                <p class="settings-description">Имя и почта пока доступны только для просмотра. Удаление аккаунта пока недоступно.</p>
                 <div class="settings-fields two-columns">
                     <label class="form-field"><span>Имя</span><input class="form-control" value="@User.Identity?.Name" readonly /></label>
                     <label class="form-field"><span>Электронная почта</span><input class="form-control" value="@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value" readonly /></label>
                     <label class="form-field"><span>Язык интерфейса</span><input class="form-control" value="Русский" readonly /></label>
-                    <label class="form-field"><span>Часовой пояс</span><input class="form-control" value="Местное время устройства" readonly /></label>
+                    <label class="form-field"><span>Часовой пояс устройства</span><input class="form-control" value="@Clock.ZoneName" readonly /></label>
                 </div>
             </section>
 
             <section class="panel settings-card">
                 <h2>Предпочтения уведомлений</h2>
-                <p class="settings-description">Значения сохраняются локально; отправка уведомлений пока не настроена.</p>
-                <div class="settings-options">
-                    <label class="settings-option"><span><strong>Напоминания о дедлайнах</strong><small>За день до срока выполнения</small></span><input class="toggle-input" id="pref-deadlines" type="checkbox" checked /><span class="toggle-switch"></span></label>
-                    <label class="settings-option"><span><strong>Утренняя сводка</strong><small>План на день</small></span><input class="toggle-input" id="pref-daily-summary" type="checkbox" /><span class="toggle-switch"></span></label>
-                    <label class="settings-option"><span><strong>Завершение спринта</strong><small>Напоминание подвести итоги</small></span><input class="toggle-input" id="pref-sprint-reminder" type="checkbox" checked /><span class="toggle-switch"></span></label>
-                </div>
+                <p class="settings-description">Пока недоступно. Напоминания и сводки не отправляются.</p>
             </section>
 
             <section class="panel settings-card">
                 <h2>Планирование</h2>
-                <p class="settings-description">Эти параметры пока сохраняются как предпочтения и не меняют отображение экранов.</p>
-                <div class="settings-fields two-columns">
-                    <label class="form-field"><span>Начало недели</span><select id="pref-week-start" class="form-control"><option value="monday">Понедельник</option><option value="sunday">Воскресенье</option></select></label>
-                    <label class="form-field"><span>Формат времени</span><select id="pref-time-format" class="form-control"><option value="24">24 часа</option><option value="12">12 часов</option></select></label>
-                </div>
-                <label class="settings-option setting-single"><span><strong>Показывать выполненные</strong><small>В списке задач и календаре</small></span><input class="toggle-input" id="pref-show-completed" type="checkbox" checked /><span class="toggle-switch"></span></label>
+                <p class="settings-description">Календарь начинается с понедельника, время показано в 24-часовом формате. Выполненные задачи видны; в списке их можно отфильтровать.</p>
             </section>
 
             <section class="panel settings-card security-card">
@@ -51,7 +41,6 @@
                 <a class="button button-secondary" asp-controller="Account" asp-action="ChangePassword">Изменить пароль</a>
             </section>
         </div>
-        <p id="settings-save-status" class="settings-save-status" role="status" aria-live="polite"></p>
-    </form>
+    </div>
     <form asp-controller="Account" asp-action="Logout" method="post" class="settings-logout"><button type="submit" class="button button-secondary">Выйти из аккаунта</button></form>
 </div>

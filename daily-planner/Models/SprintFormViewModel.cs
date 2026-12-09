@@ -4,6 +4,7 @@ namespace daily_planner.Models;
 
 public sealed class SprintFormViewModel : IValidatableObject
 {
+    public int? Id { get; set; }
     [Required(ErrorMessage = "Введите название спринта.")]
     [StringLength(120, ErrorMessage = "Название не должно быть длиннее 120 символов.")]
     public string Name { get; set; } = string.Empty;

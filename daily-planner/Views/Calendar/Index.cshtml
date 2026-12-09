@@ -1,9 +1,11 @@
 @model daily_planner.Models.CalendarPageViewModel
+@inject daily_planner.Data.UserClock Clock
 
 @{
     ViewData["Title"] = "Календарь";
     var selectedDateLabel = Model.SelectedDate.ToDateTime(TimeOnly.MinValue)
         .ToString("dddd, d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 
 <div class="calendar-page">
@@ -11,7 +13,7 @@
         <div><p class="eyebrow">Планирование</p><h1>Календарь</h1><p class="muted">Выберите день, чтобы увидеть его задачи</p></div>
         <div class="calendar-heading-actions">
             <a class="button button-secondary" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-route-day="@Model.Today.Day">Сегодня</a>
-            <a class="button button-primary" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")">＋ Добавить задачу</a>
+            <a class="button button-primary" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" asp-route-returnUrl="@returnUrl">＋ Добавить задачу</a>
         </div>
     </header>
 
@@ -37,16 +39,19 @@
                     {
                         <a class="full-calendar-cell @(cell.IsToday ? "today" : "") @(cell.IsSelected ? "selected" : "") @(cell.TaskCount > 0 ? "has-tasks" : "")"
                            asp-action="Index" asp-route-year="@cell.Date.Value.Year" asp-route-month="@cell.Date.Value.Month" asp-route-day="@cell.Date.Value.Day"
-                           aria-label="@cell.Date.Value.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")), задач: @cell.TaskCount">
+                           aria-current="@(cell.IsSelected ? "page" : null)"
+                           aria-label="@cell.Date.Value.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")), @UiText.TaskCount(cell.TaskCount)@(cell.IsToday ? ", сегодня" : "")@(cell.IsSelected ? ", выбранный день" : "")@(cell.SprintNames.Count > 0 ? ", спринты: " + string.Join(", ", cell.SprintNames) : "")">
                             <span>@cell.Date.Value.Day</span>
                             @if (cell.TaskCount > 0)
                             {
-                                <small>@cell.TaskCount @(cell.TaskCount == 1 ? "задача" : "задач")</small>
+                                <small>@UiText.TaskCount(cell.TaskCount)</small>
                             }
+                            @if (cell.SprintNames.Count > 0) { <span class="calendar-sprint-indicator" title="@string.Join(", ", cell.SprintNames)" aria-hidden="true">●</span> }
                         </a>
                     }
                 }
             </div>
+            <p class="calendar-caption">Число под датой — количество задач; точка — день спринта.</p>
         </section>
 
         <aside class="calendar-side-column">
@@ -62,14 +67,14 @@
                         @foreach (var task in Model.SelectedTasks)
                         {
                             <li>
-                                <span class="selected-task-time">@(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "—")</span>
+                                <span class="selected-task-time">@(task.DueAt.HasValue ? Clock.Local(task.DueAt.Value).ToString("HH:mm") : "—")</span>
                                 <span class="selected-task-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @(task.Status == "done" ? "Готово" : "Открыта")</small></span>
-                                <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                                <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id" asp-route-returnUrl="@returnUrl">Изменить</a>
                             </li>
                         }
                     </ul>
                 }
-                <a class="day-add-link" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")">＋ Добавить задачу на этот день</a>
+                <a class="day-add-link" asp-controller="Tasks" asp-action="Create" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" asp-route-returnUrl="@returnUrl">＋ Добавить задачу на этот день</a>
             </section>
 
             <section class="panel calendar-upcoming-panel">
@@ -84,8 +89,8 @@
                         @foreach (var task in Model.UpcomingTasks)
                         {
                             <li class="upcoming-row">
-                                <span class="date-chip"><strong>@task.DueAt!.Value.ToLocalTime().ToString("dd")</strong><small>@task.DueAt.Value.ToLocalTime().ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</small></span>
-                                <span class="upcoming-copy"><strong>@task.Title</strong><small>@task.DueAt.Value.ToLocalTime().ToString("HH:mm") · @(task.SprintName ?? "Личное")</small></span>
+                                <span class="date-chip"><strong>@Clock.Local(task.DueAt!.Value).ToString("dd")</strong><small>@Clock.Local(task.DueAt.Value).ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</small></span>
+                                <span class="upcoming-copy"><strong>@task.Title</strong><small>@Clock.Local(task.DueAt.Value).ToString("HH:mm") · @(task.SprintName ?? "Личное")</small></span>
                             </li>
                         }
                     </ul>

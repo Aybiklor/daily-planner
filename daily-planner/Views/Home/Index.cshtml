@@ -1,9 +1,10 @@
 @model daily_planner.Models.DashboardViewModel
 @using System.Globalization
+@inject daily_planner.Data.UserClock Clock
 
 @{
     ViewData["Title"] = "Главная";
-    var hour = DateTime.Now.Hour;
+    var hour = Clock.Now.Hour;
     var greeting = hour switch
     {
         >= 5 and < 12 => "Доброе утро",
@@ -17,7 +18,7 @@
     <header class="page-heading">
         <div>
             <h1><span id="dashboard-greeting">@greeting</span>, <span id="dashboard-user-name">@((User.Identity?.Name ?? "Пользователь").Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])</span> <span aria-hidden="true">👋</span></h1>
-            <p class="muted">@Model.TodayLabel · @Model.TodayTasks.Count задач сегодня</p>
+            <p class="muted">@Model.TodayLabel · @UiText.TaskCount(Model.TodayTasks.Count) сегодня</p>
         </div>
         <a class="button button-primary" asp-controller="Tasks" asp-action="Create">
             <span aria-hidden="true">＋</span> Добавить задачу
@@ -47,7 +48,7 @@
             {
                 <div class="sprint-summary-heading">
                     <div><span class="summary-label">Спринт №@Model.ActiveSprint.Id</span><span class="status-pill">Активен</span></div>
-                    <a asp-controller="Sprints" asp-action="Index">Открыть <span aria-hidden="true">→</span></a>
+                    <a asp-controller="Sprints" asp-action="Details" asp-route-id="@Model.ActiveSprint.Id">Открыть <span aria-hidden="true">→</span></a>
                 </div>
                 <strong class="sprint-title">@Model.ActiveSprint.Name</strong>
                 <div class="progress-meta"><span>@Model.SprintCompletedTaskCount из @Model.SprintTaskCount задач</span><span>@Model.SprintProgressPercent%</span></div>
@@ -88,7 +89,7 @@
                             </form>
                             <div class="task-copy">
                                 <span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span>
-                                <span class="task-meta">@(task.SprintName ?? "Личное") · @(task.DueAt?.ToLocalTime().ToString("HH:mm") ?? "Без времени")</span>
+                                <span class="task-meta">@(task.SprintName ?? "Личное") · @(task.DueAt.HasValue ? Clock.Local(task.DueAt.Value).ToString("HH:mm") : "Без времени")</span>
                             </div>
                             <span class="priority priority-@task.Priority">@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</span>
                         </li>
@@ -112,15 +113,15 @@
                             <span class="date-chip">
                                 @if (task.DueAt.HasValue)
                                 {
-                                    <strong>@task.DueAt.Value.ToLocalTime().ToString("dd")</strong>
-                                    <small>@task.DueAt.Value.ToLocalTime().ToString("MMM", CultureInfo.GetCultureInfo("ru-RU"))</small>
+                                    <strong>@Clock.Local(task.DueAt.Value).ToString("dd")</strong>
+                                    <small>@Clock.Local(task.DueAt.Value).ToString("MMM", CultureInfo.GetCultureInfo("ru-RU"))</small>
                                 }
                                 else
                                 {
                                     <strong>—</strong><small>срок</small>
                                 }
                             </span>
-                            <span class="upcoming-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @task.Priority</small></span>
+                            <span class="upcoming-copy"><strong>@task.Title</strong><small>@(task.SprintName ?? "Личное") · @(task.Priority switch { "high" => "Высокий", "medium" => "Средний", _ => "Низкий" })</small></span>
                         </li>
                     }
                 </ul>
@@ -163,9 +164,13 @@
                 }
                 @foreach (var day in Model.CalendarDays)
                 {
+                    var dateLabel = new DateOnly(Model.Today.Year, Model.Today.Month, day.Day)
+                        .ToString("d MMMM", CultureInfo.GetCultureInfo("ru-RU"));
+                    var accessibleLabel = $"{dateLabel}: {UiText.TaskCount(day.TaskCount)}, спринты: "
+                        + (day.SprintNames.Count == 0 ? "нет" : string.Join(", ", day.SprintNames));
                     <a class="calendar-day @(day.IsToday ? "is-today" : "") @(day.TaskCount > 0 ? "has-tasks" : "") @(day.SprintNames.Count > 0 ? "has-sprint" : "")"
                        asp-controller="Calendar" asp-action="Index" asp-route-year="@Model.Today.Year" asp-route-month="@Model.Today.Month" asp-route-day="@day.Day"
-                       aria-label="@day.Day @Model.MonthLabel: задач @day.TaskCount, спринты: @(day.SprintNames.Count == 0 ? "нет" : string.Join(", ", day.SprintNames))">
+                       aria-label="@accessibleLabel">
                         @day.Day
                         @if (day.TaskCount > 0)
                         {

@@ -1,4 +1,5 @@
 @model daily_planner.Models.SprintDetailsViewModel
+@inject daily_planner.Data.UserClock Clock
 
 @{
     ViewData["Title"] = Model.Sprint.Name;
@@ -7,8 +8,10 @@
 <div class="sprints-page sprint-details-page">
     <a class="back-link" asp-action="Index">← Все спринты</a>
     <header class="page-heading">
-        <div><p class="eyebrow">Спринт · @(Model.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", _ => "Запланирован" })</p><h1>@Model.Sprint.Name</h1><p class="muted">@Model.Sprint.StartDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) — @Model.Sprint.EndDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</p></div>
+        <div><p class="eyebrow">Спринт · @(Model.Sprint.Status switch { "active" => "Активен", "completed" => "Завершён", "expired" => "Истёк", "overlap" => "Пересекается с активным", _ => "Запланирован" })</p><h1>@Model.Sprint.Name</h1><p class="muted">@Model.Sprint.StartDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) — @Model.Sprint.EndDate.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))</p></div>
+        <div class="sprint-actions"><a class="button button-secondary" asp-action="Edit" asp-route-id="@Model.Sprint.Id">Изменить</a><form asp-action="SetCompleted" asp-route-id="@Model.Sprint.Id" method="post"><input type="hidden" name="completed" value="@(Model.Sprint.Status != "completed" ? "true" : "false")" /><button class="button button-secondary" type="submit">@(Model.Sprint.Status == "completed" ? "Открыть снова" : "Завершить")</button></form></div>
     </header>
+    @if (TempData["SuccessMessage"] is string message) { <div class="notice-success" role="status">@message</div> }
     @if (!string.IsNullOrWhiteSpace(Model.Sprint.Description))
     {
         <p class="sprint-detail-description">@Model.Sprint.Description</p>
@@ -18,7 +21,7 @@
         <div class="progress-track"><span style="width: @Model.ProgressPercent%"></span></div>
     </section>
     <section class="panel sprint-task-panel">
-        <div class="panel-heading"><h2>Задачи спринта</h2><a asp-controller="Tasks" asp-action="Create" asp-route-sprintId="@Model.Sprint.Id">＋ Добавить задачу</a></div>
+        <div class="panel-heading"><h2>Задачи спринта</h2><a asp-controller="Tasks" asp-action="Create" asp-route-sprintId="@Model.Sprint.Id" asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")">＋ Добавить задачу</a></div>
         @if (Model.Tasks.Count == 0)
         {
             <p class="empty-state">В этом спринте пока нет задач.</p>
@@ -30,12 +33,15 @@
                 {
                     <li class="task-row">
                         <span class="task-check @(task.Status == "done" ? "checked" : "")" aria-hidden="true">@(task.Status == "done" ? "✓" : "")</span>
-                        <span class="task-copy"><span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span><span class="task-meta">@(task.DueAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ?? "Без срока")</span></span>
+                        <span class="task-copy"><span class="task-name @(task.Status == "done" ? "completed" : "")">@task.Title</span><span class="task-meta">@(task.DueAt.HasValue ? Clock.Local(task.DueAt.Value).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) : "Без срока")</span></span>
                         <span class="task-status status-@task.Status">@(task.Status == "done" ? "Готово" : "Открыта")</span>
-                        <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id">Изменить</a>
+                        <a class="text-action" asp-controller="Tasks" asp-action="Edit" asp-route-id="@task.Id" asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")">Изменить</a>
                     </li>
                 }
             </ul>
         }
     </section>
+    <form asp-action="Delete" asp-route-id="@Model.Sprint.Id" method="post" onsubmit="return confirm('Удалить спринт? Связанные задачи останутся без спринта.');">
+        <button class="button button-secondary danger-action" type="submit">Удалить спринт</button>
+    </form>
 </div>
