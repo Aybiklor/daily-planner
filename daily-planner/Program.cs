@@ -21,6 +21,7 @@ if (!string.IsNullOrWhiteSpace(keysPath))
         .SetApplicationName("daily-planner");
 }
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<UserClock>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();

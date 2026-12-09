@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace daily_planner.Controllers;
 
-public sealed class CalendarController(TaskRepository taskRepository) : Controller
+public sealed class CalendarController(TaskRepository taskRepository, SprintRepository sprintRepository, UserClock clock) : Controller
 {
     private static readonly CultureInfo RussianCulture = CultureInfo.GetCultureInfo("ru-RU");
 
     public async Task<IActionResult> Index(int? year, int? month, int? day, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = clock.Today;
         if (year is < 1 or > 9998 || month is < 1 or > 12)
         {
             return BadRequest();
@@ -26,9 +26,11 @@ public sealed class CalendarController(TaskRepository taskRepository) : Controll
             : (monthStart.Year == today.Year && monthStart.Month == today.Month ? today : monthStart);
 
         var tasks = await taskRepository.GetAllAsync(cancellationToken);
+        var sprints = await sprintRepository.GetAllAsync(cancellationToken);
+        var nowUtc = DateTimeOffset.UtcNow;
         DateOnly? LocalDueDate(TaskItem task) => task.DueAt is null
             ? null
-            : DateOnly.FromDateTime(task.DueAt.Value.ToLocalTime().DateTime);
+            : clock.LocalDate(task.DueAt.Value);
 
         var leadingDays = ((int)monthStart.DayOfWeek + 6) % 7;
         var totalCells = (int)Math.Ceiling((leadingDays + daysInMonth) / 7d) * 7;
@@ -38,7 +40,7 @@ public sealed class CalendarController(TaskRepository taskRepository) : Controll
                 var number = index - leadingDays + 1;
                 if (number < 1 || number > daysInMonth)
                 {
-                    return new CalendarDayCellViewModel(null, 0, false, false);
+                    return new CalendarDayCellViewModel(null, 0, false, false, []);
                 }
 
                 var date = new DateOnly(monthStart.Year, monthStart.Month, number);
@@ -46,7 +48,9 @@ public sealed class CalendarController(TaskRepository taskRepository) : Controll
                     date,
                     tasks.Count(task => LocalDueDate(task) == date),
                     date == today,
-                    date == selectedDate);
+                    date == selectedDate,
+                    sprints.Where(sprint => sprint.StartDate <= date && sprint.EndDate >= date)
+                        .Select(sprint => sprint.Name).ToArray());
             })
             .ToList();
 
@@ -57,9 +61,10 @@ public sealed class CalendarController(TaskRepository taskRepository) : Controll
             MonthStart = monthStart,
             MonthLabel = monthStart.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", RussianCulture),
             Days = calendarDays,
+            ZoneName = clock.ZoneName,
             SelectedTasks = tasks.Where(task => LocalDueDate(task) == selectedDate).OrderBy(task => task.DueAt).ToArray(),
             UpcomingTasks = tasks
-                .Where(task => task.Status != "done" && LocalDueDate(task) >= selectedDate)
+                .Where(task => task.Status != "done" && task.DueAt >= nowUtc)
                 .OrderBy(task => task.DueAt)
                 .Take(6)
                 .ToArray(),

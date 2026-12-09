@@ -5,19 +5,20 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace daily_planner.Controllers;
 
-public sealed class TasksController(TaskRepository taskRepository, SprintRepository sprintRepository) : Controller
+public sealed class TasksController(TaskRepository taskRepository, SprintRepository sprintRepository, UserClock clock) : Controller
 {
     private static readonly string[] ValidStatuses = ["open", "done"];
 
     public async Task<IActionResult> Index(
         string? status, string? scope, string? q, int? sprintId,
-        DateOnly? from, DateOnly? to, string? due, string? sort, string? direction,
+        DateOnly? from, DateOnly? to, string? due, string? sort, string? direction, int page,
         CancellationToken cancellationToken)
     {
-        var allTasks = await taskRepository.GetAllAsync(cancellationToken);
         var sprints = await sprintRepository.GetAllAsync(cancellationToken);
         var statusFilter = ValidStatuses.Contains(status) ? status : null;
         var scopeFilter = scope is "completed" or "today" or "overdue" ? scope : null;
+        if (scopeFilter == "completed" && statusFilter == "open") scopeFilter = null;
+        if (scopeFilter is "today" or "overdue" && statusFilter == "done") scopeFilter = null;
         var dueMode = due is "dated" or "undated" ? due : "any";
         var sortBy = sort is "title" or "description" or "due" or "priority" or "status" or "sprint" or "created"
             ? sort : "due";
@@ -25,63 +26,23 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         var dueFrom = dueMode == "undated" ? null : from;
         var dueTo = dueMode == "undated" ? null : to;
         var filterError = dueFrom > dueTo ? "Дата «с» не может быть позже даты «по»." : null;
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        DateOnly? LocalDueDate(TaskItem task) => task.DueAt is null
-            ? null
-            : DateOnly.FromDateTime(task.DueAt.Value.ToLocalTime().DateTime);
         var searchQuery = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
-        var filteredTasks = allTasks
-            .Where(task => statusFilter is null || task.Status == statusFilter)
-            .Where(task => scopeFilter switch
-            {
-                "completed" => task.Status == "done",
-                "today" => task.Status != "done" && LocalDueDate(task) == today,
-                "overdue" => task.Status != "done" && LocalDueDate(task) < today,
-                _ => true
-            })
-            .Where(task => sprintId is null || task.SprintId == sprintId)
-            .Where(task => dueMode switch
-            {
-                "dated" => task.DueAt.HasValue,
-                "undated" => !task.DueAt.HasValue,
-                _ => true
-            })
-            .Where(task => dueFrom is null || LocalDueDate(task) >= dueFrom)
-            .Where(task => dueTo is null || LocalDueDate(task) <= dueTo)
-            .Where(task => searchQuery is null || task.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)
-                || (task.Description?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false))
-            .ToArray();
-
-        if (filterError is not null) filteredTasks = [];
-
-        IOrderedEnumerable<TaskItem> orderedTasks = sortBy switch
+        var today = clock.Today;
+        var result = await taskRepository.SearchAsync(new TaskQuery
         {
-            "title" => descending
-                ? filteredTasks.OrderByDescending(task => task.Title, StringComparer.CurrentCultureIgnoreCase)
-                : filteredTasks.OrderBy(task => task.Title, StringComparer.CurrentCultureIgnoreCase),
-            "description" => descending
-                ? filteredTasks.OrderBy(task => task.Description is null).ThenByDescending(task => task.Description, StringComparer.CurrentCultureIgnoreCase)
-                : filteredTasks.OrderBy(task => task.Description is null).ThenBy(task => task.Description, StringComparer.CurrentCultureIgnoreCase),
-            "priority" => descending
-                ? filteredTasks.OrderByDescending(task => PriorityOrder(task.Priority))
-                : filteredTasks.OrderBy(task => PriorityOrder(task.Priority)),
-            "status" => descending
-                ? filteredTasks.OrderByDescending(task => task.Status)
-                : filteredTasks.OrderBy(task => task.Status),
-            "sprint" => descending
-                ? filteredTasks.OrderBy(task => task.SprintName is null).ThenByDescending(task => task.SprintName, StringComparer.CurrentCultureIgnoreCase)
-                : filteredTasks.OrderBy(task => task.SprintName is null).ThenBy(task => task.SprintName, StringComparer.CurrentCultureIgnoreCase),
-            "created" => descending
-                ? filteredTasks.OrderByDescending(task => task.CreatedAt)
-                : filteredTasks.OrderBy(task => task.CreatedAt),
-            _ => descending
-                ? filteredTasks.OrderBy(task => task.DueAt is null).ThenByDescending(task => task.DueAt)
-                : filteredTasks.OrderBy(task => task.DueAt is null).ThenBy(task => task.DueAt)
-        };
+            Status = statusFilter, Scope = scopeFilter, Search = searchQuery,
+            SprintId = sprintId, DueMode = dueMode,
+            FromUtc = dueFrom.HasValue ? clock.StartOfDay(dueFrom.Value) : null,
+            ToExclusiveUtc = dueTo.HasValue && dueTo.Value < DateOnly.MaxValue ? clock.StartOfDay(dueTo.Value.AddDays(1)) : null,
+            TodayStartUtc = clock.StartOfDay(today),
+            TomorrowStartUtc = clock.StartOfDay(today.AddDays(1)),
+            NowUtc = DateTimeOffset.UtcNow, SortBy = sortBy,
+            Descending = descending, Page = Math.Max(1, page)
+        }, cancellationToken);
 
         return View(new TaskListViewModel
         {
-            Tasks = orderedTasks.ThenBy(task => task.Id).ToArray(),
+            Tasks = filterError is null ? result.Tasks : [],
             StatusFilter = statusFilter,
             ScopeFilter = scopeFilter,
             SearchQuery = searchQuery,
@@ -93,18 +54,23 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
             SortBy = sortBy,
             Descending = descending,
             FilterError = filterError,
-            TotalCount = allTasks.Count
+            TotalCount = result.TotalCount,
+            MatchingCount = filterError is null ? result.MatchingCount : 0,
+            Page = result.Page,
+            PageSize = 25,
+            ZoneName = clock.ZoneName
         });
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create(DateOnly? date, int? sprintId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(DateOnly? date, int? sprintId, string? returnUrl, CancellationToken cancellationToken)
     {
         await PopulateSprintOptionsAsync(sprintId, cancellationToken);
         return View(new TaskFormViewModel
         {
             DueAtLocal = date?.ToDateTime(new TimeOnly(9, 0)),
-            SprintId = sprintId
+            SprintId = sprintId,
+            ReturnUrl = SafeReturnUrl(returnUrl)
         });
     }
 
@@ -112,6 +78,7 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TaskFormViewModel form, CancellationToken cancellationToken)
     {
+        form.ReturnUrl = SafeReturnUrl(form.ReturnUrl);
         form.Status = "open";
         ModelState.Remove(nameof(form.Status));
         await ValidateSprintAsync(form, cancellationToken);
@@ -121,13 +88,21 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
             return View(form);
         }
 
-        await taskRepository.CreateAsync(ToTaskItem(form), cancellationToken);
+        TaskItem item;
+        try { item = ToTaskItem(form); }
+        catch (ArgumentException exception)
+        {
+            ModelState.AddModelError(nameof(form.DueAtLocal), exception.Message);
+            await PopulateSprintOptionsAsync(form.SprintId, cancellationToken);
+            return View(form);
+        }
+        await taskRepository.CreateAsync(item, cancellationToken);
         TempData["SuccessMessage"] = "Задача добавлена.";
-        return RedirectToAction(nameof(Index));
+        return ReturnTo(form.ReturnUrl);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(int id, string? returnUrl, CancellationToken cancellationToken)
     {
         var task = await taskRepository.GetByIdAsync(id, cancellationToken);
         if (task is null)
@@ -141,10 +116,11 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
             Id = task.Id,
             Title = task.Title,
             Description = task.Description,
-            DueAtLocal = task.DueAt?.ToLocalTime().DateTime,
+            DueAtLocal = task.DueAt.HasValue ? clock.Local(task.DueAt.Value).DateTime : null,
             Priority = task.Priority,
             Status = task.Status,
-            SprintId = task.SprintId
+            SprintId = task.SprintId,
+            ReturnUrl = SafeReturnUrl(returnUrl)
         });
     }
 
@@ -152,6 +128,7 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, TaskFormViewModel form, CancellationToken cancellationToken)
     {
+        form.ReturnUrl = SafeReturnUrl(form.ReturnUrl);
         if (form.Id != id)
         {
             return BadRequest();
@@ -164,7 +141,14 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
             return View(form);
         }
 
-        var task = ToTaskItem(form);
+        TaskItem task;
+        try { task = ToTaskItem(form); }
+        catch (ArgumentException exception)
+        {
+            ModelState.AddModelError(nameof(form.DueAtLocal), exception.Message);
+            await PopulateSprintOptionsAsync(form.SprintId, cancellationToken);
+            return View(form);
+        }
         task.Id = id;
         if (!await taskRepository.UpdateAsync(task, cancellationToken))
         {
@@ -172,7 +156,7 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         }
 
         TempData["SuccessMessage"] = "Изменения сохранены.";
-        return RedirectToAction(nameof(Index));
+        return ReturnTo(form.ReturnUrl);
     }
 
     [HttpPost]
@@ -186,19 +170,22 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
 
         var task = await taskRepository.GetByIdAsync(id, cancellationToken);
         if (task is null) return NotFound();
-        var nextStatus = task.Status == "done" ? "open" : "done";
-        if (status != nextStatus) return BadRequest();
+        if (status == task.Status)
+        {
+            TempData["SuccessMessage"] = "Статус уже обновлён в другой вкладке.";
+            return ReturnTo(returnUrl, returnTo);
+        }
 
         if (!await taskRepository.SetStatusAsync(id, status, task.Status, cancellationToken))
         {
-            return Conflict("Статус задачи изменился. Обновите страницу.");
+            TempData["SuccessMessage"] = "Статус изменился в другой вкладке. Страница обновлена.";
+            return ReturnTo(returnUrl, returnTo);
         }
 
         TempData["SuccessMessage"] = status == "done"
             ? "Задача отмечена выполненной."
             : "Задача возвращена в открытые.";
-        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
-        return returnTo == "home" ? RedirectToAction("Index", "Home") : RedirectToAction(nameof(Index));
+        return ReturnTo(returnUrl, returnTo);
     }
 
     [HttpPost]
@@ -211,8 +198,7 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         }
 
         TempData["SuccessMessage"] = "Задача удалена.";
-        if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
-        return RedirectToAction(nameof(Index));
+        return ReturnTo(returnUrl);
     }
 
     private async Task PopulateSprintOptionsAsync(int? selectedSprintId, CancellationToken cancellationToken)
@@ -235,22 +221,24 @@ public sealed class TasksController(TaskRepository taskRepository, SprintReposit
         }
     }
 
-    private static TaskItem ToTaskItem(TaskFormViewModel form) => new()
+    private TaskItem ToTaskItem(TaskFormViewModel form) => new()
     {
         Title = form.Title.Trim(),
         Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim(),
         DueAt = form.DueAtLocal is null
             ? null
-            : new DateTimeOffset(DateTime.SpecifyKind(form.DueAtLocal.Value, DateTimeKind.Local)).ToUniversalTime(),
+            : clock.Utc(form.DueAtLocal.Value),
         Priority = form.Priority,
         Status = form.Status,
         SprintId = form.SprintId
     };
 
-    private static int PriorityOrder(string priority) => priority switch
+    private string? SafeReturnUrl(string? url) => Url.IsLocalUrl(url) ? url : null;
+
+    private IActionResult ReturnTo(string? url, string? returnTo = null)
     {
-        "low" => 0,
-        "medium" => 1,
-        _ => 2
-    };
+        var local = SafeReturnUrl(url);
+        if (local is not null) return LocalRedirect(local);
+        return returnTo == "home" ? RedirectToAction("Index", "Home") : RedirectToAction(nameof(Index));
+    }
 }
