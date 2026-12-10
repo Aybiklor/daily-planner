@@ -1,0 +1,59 @@
+@model AdminPage<AdminTaskRow>
+@{
+    ViewData["Title"] = "Задачи";
+}
+@if (Model.Rows.Count == 0)
+{
+    <p class="empty-state">На этой странице нет задач.</p>
+}
+else
+{
+    <div class="admin-table-scroll" tabindex="0" role="region" aria-labelledby="admin-section-heading">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Задача</th>
+                    <th scope="col">Владелец</th>
+                    <th scope="col">Спринт</th>
+                    <th scope="col">Статус</th>
+                    <th scope="col">Приоритет</th>
+                    <th scope="col">Срок (UTC)</th>
+                    <th scope="col">Создана (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var task = row.Task;
+                    <tr>
+                        <td>@task.Id</td>
+                        <td class="admin-record">
+                            <strong>@task.Title</strong>
+                            @if (!string.IsNullOrEmpty(task.Description))
+                            {
+                                <span class="admin-description muted">@task.Description</span>
+                            }
+                        </td>
+                        <td>@row.Owner.Name <span class="muted">#@row.Owner.Id</span></td>
+                        <td>
+                            @if (task.SprintId is int sprintId)
+                            {
+                                @task.SprintName <span class="muted">#@sprintId</span>
+                            }
+                            else
+                            {
+                                <span class="muted">—</span>
+                            }
+                        </td>
+                        <td>@(task.Status == "done" ? "Готово" : "Открыта")</td>
+                        <td>@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", "low" => "Низкий", _ => task.Priority })</td>
+                        <td class="admin-date">@(task.DueAt?.ToString("dd.MM.yyyy HH:mm") ?? "—")</td>
+                        <td class="admin-date">@task.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+<partial name="_Pagination" model="Model.Pagination" />

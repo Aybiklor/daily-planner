@@ -1,0 +1,37 @@
+@model AdminPage<AdminUserRow>
+@{
+    ViewData["Title"] = "Пользователи";
+}
+@if (Model.Rows.Count == 0)
+{
+    <p class="empty-state">На этой странице нет пользователей.</p>
+}
+else
+{
+    <div class="admin-table-scroll" tabindex="0" role="region" aria-labelledby="admin-section-heading">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Имя</th>
+                    <th scope="col">Электронная почта</th>
+                    <th scope="col">Роль</th>
+                    <th scope="col">Регистрация (UTC)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Rows)
+                {
+                    <tr>
+                        <td>@user.Id</td>
+                        <td>@user.Name</td>
+                        <td>@user.Email</td>
+                        <td>@(user.IsAdmin ? "Администратор" : "Пользователь")</td>
+                        <td class="admin-date">@user.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+<partial name="_Pagination" model="Model.Pagination" />

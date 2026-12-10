@@ -310,6 +310,28 @@ a.full-calendar-cell:hover { border-color: #b5bafa; color: var(--accent); backgr
 .settings-save-status { min-height: 19px; margin: 13px 0 0; color: var(--green); font-size: 12px; }
 .settings-logout { margin-top: 15px; }
 
+/* Administration */
+.admin-page { width: min(100%, 1512px); margin: 0 auto; padding: 32px clamp(16px, 4vw, 48px) 48px; }
+.admin-page .page-heading { margin-bottom: 16px; }
+.admin-nav { display: flex; flex-wrap: wrap; column-gap: 22px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.admin-nav a { padding: 10px 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; }
+.admin-nav a:hover, .admin-nav a[aria-current="page"] { color: var(--accent-hover); }
+.admin-nav a[aria-current="page"] { border-color: var(--accent); }
+.admin-panel { padding: 20px 0 0; }
+.admin-panel .panel-heading, .admin-panel .empty-state { padding-inline: 20px; }
+.admin-table-scroll { overflow-x: auto; border-radius: 0 0 15px 15px; }
+.admin-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.admin-table { width: 100%; border-collapse: collapse; text-align: left; }
+.admin-table th { padding: 11px 14px; color: var(--subtle); background: #f4f6fb; font-size: 13px; white-space: nowrap; }
+.admin-table td { padding: 13px 14px; border-top: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+.admin-table th:first-child, .admin-table td:first-child { padding-left: 20px; }
+.admin-table td.admin-date { white-space: nowrap; }
+.admin-record { min-width: 230px; max-width: 480px; overflow-wrap: anywhere; }
+.admin-description { display: block; margin-top: 4px; white-space: pre-wrap; }
+.admin-pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--line); font-size: 14px; }
+.admin-pagination a { color: var(--accent-hover); font-weight: 600; }
+.admin-pagination a:hover { text-decoration: underline; }
+
 /* Account screens */
 .auth-body { display: grid; min-height: 100vh; place-items: center; padding: 26px; background: radial-gradient(circle at 15% 15%, #e8eaff 0, transparent 34%), radial-gradient(circle at 85% 85%, #edf1ff 0, transparent 33%), var(--canvas); }
 .auth-shell { width: min(100%, 420px); }

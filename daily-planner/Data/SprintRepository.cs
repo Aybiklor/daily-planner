@@ -126,16 +126,26 @@ public sealed class SprintRepository(NpgsqlDataSource dataSource, CurrentUser cu
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
-    private Sprint ReadSprint(NpgsqlDataReader reader) => new()
+    private Sprint ReadSprint(NpgsqlDataReader reader)
+    {
+        var sprint = ReadStoredSprint(reader);
+        if (sprint.Status != "completed")
+        {
+            sprint.Status = sprint.StartDate > clock.Today ? "planned"
+                : sprint.EndDate < clock.Today ? "expired"
+                : "active";
+        }
+
+        return sprint;
+    }
+
+    internal static Sprint ReadStoredSprint(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetInt32(0),
         Name = reader.GetString(1),
         Description = reader.IsDBNull(2) ? null : reader.GetString(2),
         StartDate = reader.GetFieldValue<DateOnly>(3),
         EndDate = reader.GetFieldValue<DateOnly>(4),
-        Status = reader.GetString(5) == "completed" ? "completed"
-            : reader.GetFieldValue<DateOnly>(3) > clock.Today ? "planned"
-            : reader.GetFieldValue<DateOnly>(4) < clock.Today ? "expired"
-            : "active"
+        Status = reader.GetString(5)
     };
 }

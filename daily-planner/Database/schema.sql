@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT ck_users_email_normalized CHECK (email = lower(btrim(email)))
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
+
 CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users (email);
 
 CREATE TABLE IF NOT EXISTS sprints (

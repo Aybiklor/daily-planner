@@ -63,6 +63,7 @@ if (string.IsNullOrWhiteSpace(postgresConnectionString))
 builder.Services.AddSingleton(NpgsqlDataSource.Create(postgresConnectionString));
 builder.Services.AddScoped<TaskRepository>();
 builder.Services.AddScoped<SprintRepository>();
+builder.Services.AddScoped<AdminRepository>();
 
 var app = builder.Build();
 await DatabaseInitializer.InitializeAsync(app.Services.GetRequiredService<NpgsqlDataSource>());

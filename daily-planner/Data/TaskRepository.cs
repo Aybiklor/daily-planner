@@ -187,7 +187,7 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource, CurrentUser curr
         command.Parameters.Add("sprint_id", NpgsqlDbType.Integer).Value = (object?)task.SprintId ?? DBNull.Value;
     }
 
-    private static TaskItem ReadTask(NpgsqlDataReader reader) => new()
+    internal static TaskItem ReadTask(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetInt32(0),
         Title = reader.GetString(1),

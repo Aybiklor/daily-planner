@@ -5,6 +5,13 @@ namespace daily_planner.Data;
 
 public sealed class UserRepository(NpgsqlDataSource dataSource)
 {
+    public async Task<bool> IsAdminAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT is_admin FROM users WHERE id = @id");
+        command.Parameters.AddWithValue("id", id);
+        return await command.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
     public async Task<AppUser?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         await using var command = dataSource.CreateCommand(

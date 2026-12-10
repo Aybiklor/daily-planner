@@ -1,0 +1,18 @@
+@model AdminPagination
+@{
+    var routeSection = ViewContext.RouteData.Values["section"];
+}
+@if (Model.Number > 1 || Model.HasNext)
+{
+    <nav class="admin-pagination" aria-label="Страницы списка">
+        @if (Model.Number > 1)
+        {
+            <a asp-route="Admin" asp-route-section="@routeSection" asp-route-page="@(Model.Number - 1)" rel="prev">Предыдущая</a>
+        }
+        <span class="muted">Страница @Model.Number</span>
+        @if (Model.HasNext)
+        {
+            <a asp-route="Admin" asp-route-section="@routeSection" asp-route-page="@(Model.Number + 1)" rel="next">Следующая</a>
+        }
+    </nav>
+}
