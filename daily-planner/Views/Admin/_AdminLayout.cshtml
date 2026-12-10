@@ -1,5 +1,6 @@
 @{
-    var section = ViewContext.RouteData.Values["section"]?.ToString()?.ToLowerInvariant();
+    var section = ViewData["AdminSection"] as string
+        ?? ViewContext.RouteData.Values["section"]?.ToString()?.ToLowerInvariant();
 }
 <!DOCTYPE html>
 <html lang="ru">
@@ -22,6 +23,10 @@
             <a asp-route="Admin" asp-route-section="tasks" aria-current="@(section == "tasks" ? "page" : null)">Задачи</a>
             <a asp-route="Admin" asp-route-section="sprints" aria-current="@(section == "sprints" ? "page" : null)">Спринты</a>
         </nav>
+        @if (TempData["SuccessMessage"] is string message)
+        {
+            <p class="notice-success" role="status">@message</p>
+        }
         <section class="panel admin-panel" aria-labelledby="admin-section-heading">
             <header class="panel-heading">
                 <h2 id="admin-section-heading">@ViewData["Title"]</h2>

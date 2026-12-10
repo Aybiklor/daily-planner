@@ -49,6 +49,23 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
+    public async Task<bool> UpdateProfileAsync(int id, string name, string email, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            UPDATE users
+            SET name = @name,
+                email = @email,
+                security_stamp = CASE WHEN name <> @name OR email <> @email
+                    THEN gen_random_uuid() ELSE security_stamp END
+            WHERE id = @id
+            """;
+        await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("name", name.Trim());
+        command.Parameters.AddWithValue("email", email.Trim().ToLowerInvariant());
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
     private static AppUser ReadUser(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetInt32(0),

@@ -329,8 +329,10 @@ a.full-calendar-cell:hover { border-color: #b5bafa; color: var(--accent); backgr
 .admin-record { min-width: 230px; max-width: 480px; overflow-wrap: anywhere; }
 .admin-description { display: block; margin-top: 4px; white-space: pre-wrap; }
 .admin-pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--line); font-size: 14px; }
-.admin-pagination a { color: var(--accent-hover); font-weight: 600; }
-.admin-pagination a:hover { text-decoration: underline; }
+.admin-pagination a, .admin-edit-link { color: var(--accent-hover); font-weight: 600; }
+.admin-pagination a:hover, .admin-edit-link:hover { text-decoration: underline; }
+.admin-form { display: grid; max-width: 760px; gap: 16px; padding: 0 20px 20px; }
+.admin-form-note { margin: 0; font-size: 13px; }
 
 /* Account screens */
 .auth-body { display: grid; min-height: 100vh; place-items: center; padding: 26px; background: radial-gradient(circle at 15% 15%, #e8eaff 0, transparent 34%), radial-gradient(circle at 85% 85%, #edf1ff 0, transparent 33%), var(--canvas); }

@@ -1,0 +1,13 @@
+@model TaskFormViewModel
+@{
+    ViewData["Title"] = "Изменить задачу";
+    ViewData["AdminSection"] = "tasks";
+    ViewData["DueAtLabel"] = "Срок (UTC)";
+    var owner = (AdminOwner)ViewData["Owner"]!;
+    var routePage = Context.Request.Query["page"].ToString();
+}
+<form class="admin-form" asp-action="EditTask" asp-route-id="@Model.Id" asp-route-page="@routePage" method="post">
+    <p class="muted admin-form-note">Владелец — @owner.Name (#@owner.Id)</p>
+    <partial name="~/Views/Tasks/_TaskFormFields.cshtml" model="Model" />
+    <partial name="_EditActions" />
+</form>

@@ -141,7 +141,11 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource, CurrentUser curr
         return Convert.ToInt32(id);
     }
 
-    public async Task<bool> UpdateAsync(TaskItem task, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(TaskItem task, CancellationToken cancellationToken = default) =>
+        UpdateOwnedTaskAsync(dataSource, currentUser.Id, task, cancellationToken);
+
+    internal static async Task<bool> UpdateOwnedTaskAsync(
+        NpgsqlDataSource dataSource, int userId, TaskItem task, CancellationToken cancellationToken)
     {
         const string sql = """
             UPDATE tasks
@@ -153,7 +157,7 @@ public sealed class TaskRepository(NpgsqlDataSource dataSource, CurrentUser curr
         await using var command = dataSource.CreateCommand(sql);
         AddTaskParameters(command, task);
         command.Parameters.AddWithValue("id", task.Id);
-        command.Parameters.AddWithValue("user_id", currentUser.Id);
+        command.Parameters.AddWithValue("user_id", userId);
         return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 

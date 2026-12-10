@@ -1,0 +1,21 @@
+@model AdminSprintFormViewModel
+@{
+    ViewData["Title"] = "Изменить спринт";
+    ViewData["AdminSection"] = "sprints";
+    var routeId = ViewContext.RouteData.Values["id"];
+    var routePage = Context.Request.Query["page"].ToString();
+}
+<form class="admin-form" asp-action="EditSprint" asp-route-id="@routeId" asp-route-page="@routePage" method="post">
+    <partial name="~/Views/Sprints/_SprintFormFields.cshtml" model="Model" />
+    <div class="form-field">
+        <label asp-for="Status"></label>
+        <select asp-for="Status" class="form-control" aria-describedby="sprint-status-help">
+            <option value="planned">Запланирован</option>
+            <option value="active">Активен</option>
+            <option value="completed">Завершён</option>
+        </select>
+        <span asp-validation-for="Status" class="field-error"></span>
+        <p id="sprint-status-help" class="muted admin-form-note">В ежедневнике статус незавершённых спринтов рассчитывается по датам.</p>
+    </div>
+    <partial name="_EditActions" />
+</form>

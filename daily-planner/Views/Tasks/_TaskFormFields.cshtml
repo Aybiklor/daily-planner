@@ -13,8 +13,8 @@
 </div>
 <div class="form-grid">
     <div class="form-field">
-        <label asp-for="DueAtLocal"></label>
-        <input asp-for="DueAtLocal" type="datetime-local" class="form-control" />
+        <label asp-for="DueAtLocal">@(ViewData["DueAtLabel"] as string ?? "Срок")</label>
+        <input asp-for="DueAtLocal" type="datetime-local" step="@(ViewData["DueAtLabel"] is string ? "any" : null)" class="form-control" />
         <span asp-validation-for="DueAtLocal" class="field-error"></span>
     </div>
     <div class="form-field">

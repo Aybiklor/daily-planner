@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace daily_planner.Models;
 
-public sealed class SprintFormViewModel : IValidatableObject
+public class SprintFormViewModel : IValidatableObject
 {
     public int? Id { get; set; }
     [Required(ErrorMessage = "Введите название спринта.")]

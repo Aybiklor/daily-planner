@@ -1,0 +1,8 @@
+@{
+    var routeSection = ViewData["AdminSection"] as string;
+    var routePage = Context.Request.Query["page"].ToString();
+}
+<div class="form-actions">
+    <button class="button button-primary" type="submit">Сохранить</button>
+    <a class="button button-secondary" asp-route="Admin" asp-route-section="@routeSection" asp-route-page="@routePage">Отмена</a>
+</div>

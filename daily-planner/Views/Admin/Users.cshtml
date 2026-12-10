@@ -17,6 +17,7 @@ else
                     <th scope="col">Электронная почта</th>
                     <th scope="col">Роль</th>
                     <th scope="col">Регистрация (UTC)</th>
+                    <th scope="col">Действия</th>
                 </tr>
             </thead>
             <tbody>
@@ -28,6 +29,8 @@ else
                         <td>@user.Email</td>
                         <td>@(user.IsAdmin ? "Администратор" : "Пользователь")</td>
                         <td class="admin-date">@user.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td><a class="admin-edit-link" asp-action="EditUser" asp-route-id="@user.Id"
+                               asp-route-page="@Model.Pagination.Number" aria-label="Изменить пользователя @user.Name">Изменить</a></td>
                     </tr>
                 }
             </tbody>

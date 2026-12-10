@@ -20,6 +20,7 @@ else
                     <th scope="col">Приоритет</th>
                     <th scope="col">Срок (UTC)</th>
                     <th scope="col">Создана (UTC)</th>
+                    <th scope="col">Действия</th>
                 </tr>
             </thead>
             <tbody>
@@ -50,6 +51,8 @@ else
                         <td>@(task.Priority switch { "high" => "Высокий", "medium" => "Средний", "low" => "Низкий", _ => task.Priority })</td>
                         <td class="admin-date">@(task.DueAt?.ToString("dd.MM.yyyy HH:mm") ?? "—")</td>
                         <td class="admin-date">@task.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td><a class="admin-edit-link" asp-action="EditTask" asp-route-id="@task.Id"
+                               asp-route-page="@Model.Pagination.Number" aria-label="Изменить задачу @task.Title">Изменить</a></td>
                     </tr>
                 }
             </tbody>

@@ -1,0 +1,22 @@
+@model AccountProfileViewModel
+@{
+    ViewData["Title"] = "Изменить пользователя";
+    ViewData["AdminSection"] = "users";
+    var routeId = ViewContext.RouteData.Values["id"];
+    var routePage = Context.Request.Query["page"].ToString();
+}
+<form class="admin-form" asp-action="EditUser" asp-route-id="@routeId" asp-route-page="@routePage" method="post">
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <div class="form-field">
+        <label asp-for="Name">Имя</label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="field-error"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Email">Электронная почта</label>
+        <input asp-for="Email" class="form-control" />
+        <span asp-validation-for="Email" class="field-error"></span>
+    </div>
+    <p class="muted admin-form-note">После изменения имени или почты пользователю потребуется войти заново.</p>
+    <partial name="_EditActions" />
+</form>
